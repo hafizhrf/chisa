@@ -3,26 +3,16 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SECTIONS } from "../content";
 import { view } from "../gl/Stage";
 
-/**
- * The camera script: which scroll range moves what.
- *
- *   Opening  the classroom.
- *   Profile  a long pinned shot. The camera dollies in (near layers rush
- *            past), white bars squeeze the frame to cinemascope and then a
- *            band; the girl breaks out over the bars, darkens against white
- *            under a warm flare, and a light leak cuts to the top-down
- *            desk inside the band, with the profile text in the white. The
- *            bars then close to white, and the page carries on in white.
- *   Works,   white pages.
- *   Arsenal
- *   Contact  the white opens again on the classroom at dusk.
- *
- * The bars' closing is the scroll progress: `--bar` goes 0 (open) to 0.5 (shut).
+/** Scroll camera: opening, backlit Profile, bottom reading strip,
+ * blurred close-up / eyes-open take, warm flare into Experience, Contact.
  */
 export const setupChoreography = ({ setActive, reduced }: { setActive: (index: number) => void; reduced: boolean }) => {
   const ctx = gsap.context(() => {
     const push = () => reduced ? 1 : window.innerWidth < 700 ? 1.45 : 2.1;
     const bars = ".fluid--profile";
+    gsap.set(".about__reading", { autoAlpha: 0, yPercent: 0 });
+    gsap.set(".about__departure-flare", { opacity: 0 });
+    gsap.set(".about__cut-white", { opacity: 0 });
 
     // Move the ink and white outline together for each letter as the title scatters.
     const byChar = new Map<string, SVGGElement[]>();
@@ -98,6 +88,8 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       .to(bars, { "--bar": 0.3, duration: 0.12, ease: "power2.inOut" }, 0.28)
       // Backlit beat: the illustrated character darkens gradually on white.
       .to(view, { flat: 1, duration: 0.08, ease: "power1.inOut" }, 0.31)
+      .fromTo(".about__vignette", { opacity: 0 }, { opacity: 1, duration: 0.08, ease: "sine.inOut", immediateRender: false }, 0.31)
+      .to(".about__vignette", { opacity: 0, duration: 0.08, ease: "sine.inOut" }, 0.55)
       .to(view, { shadow: 1, duration: 0.1, ease: "power1.inOut" }, 0.33)
       .to(view, { zoom: () => reduced ? 1 : push() * 1.12, duration: 0.13, ease: "power2.out" }, 0.35)
       // Low-contrast window geometry travels behind the shared character, then leaves.
@@ -115,25 +107,43 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       .to(".ofx-ring--thin", { autoAlpha: 0, scale: 1.13, duration: 0.16 }, 0.49)
       .fromTo(".ofx-streak", { autoAlpha: 0, scaleX: 0.35, xPercent: -8 }, { autoAlpha: reduced ? 0 : 0.2, scaleX: 1, xPercent: 0, duration: 0.11, immediateRender: false }, 0.42)
       .to(".ofx-streak", { autoAlpha: 0, scaleX: 1.4, xPercent: 6, duration: 0.14 }, 0.53)
-      .fromTo(".ofx-white", { autoAlpha: 0 }, { autoAlpha: reduced ? 0 : 1, duration: 0.08, immediateRender: false }, 0.55)
-      .to(".ofx-white", { autoAlpha: 0, duration: 0.1 }, 0.63)
+      .fromTo(".about__cut-white", { opacity: 0 }, { opacity: 1, duration: 0.08, immediateRender: false }, 0.55)
+      .to(view, { character: 0, duration: 0.08, ease: "sine.inOut" }, 0.55)
+      .to(".about__cut-white", { opacity: 0, duration: 0.06, ease: "sine.inOut" }, 0.63)
       // Cut under the white bloom: the desk arrives framed in the band.
       .set(view, { scene: 0, character: 0 }, 0.63)
       .set(view, { desk: 1, deskSleep: 1 }, 0.63)
-      .to(view, { flat: 0, duration: 0.05 }, 0.64)
-      .fromTo(view, { deskZoom: reduced ? 1 : 1.3 }, { deskZoom: reduced ? 1 : 1.6, duration: 0.35, ease: "power1.out" }, 0.64)
-      // She starts with her eyes closed, then looks up as the profile is read.
-      .fromTo(view, { deskSleep: 1 }, { deskSleep: 0, duration: 0.08, ease: "power1.inOut", immediateRender: false }, 0.77)
-      .fromTo(bars, { "--bar": 0.3 }, { "--bar": () => window.innerWidth <= 720 ? 0.35 : 0.28, duration: 0.06, ease: "power2.out", immediateRender: false }, 0.64)
-      // Close to white before the pin lets go, including on a fast scroll.
-      .to(bars, { "--bar": 0.5, duration: 0.08, ease: "power2.in" }, 0.9)
-      .set(view, { desk: 0 }, 0.98)
-      .to({}, { duration: 0.02 }, 0.98);
+      .set(view, { flat: 0 }, 0.63)
+      // Leave a clear image above the bottom reading strip.
+      .set(view, { deskFocusX: () => window.innerWidth <= 720 ? 0.5 : 0.45, deskFocusY: 0.3, deskAtX: () => window.innerWidth <= 720 ? 0.6 : 0.65, deskAtY: 0.5, deskReading: 1, deskRotate: 0, deskShiftX: 0 }, 0.63)
+      .fromTo(view, { deskZoom: 1.05 }, { deskZoom: 1.1, duration: 0.13, immediateRender: false }, 0.64)
+      // Place the reading strip under full white, ready when the Profile cut clears.
+      .set(bars, { "--bar": 0 }, 0.63)
+      .set(".about__reading", { autoAlpha: 1, yPercent: 0 }, 0.63)
+      // Push the white strip down as the illustration fills the frame.
+      .to(".about__reading", { yPercent: reduced ? 0 : 105, autoAlpha: reduced ? 0 : 1, duration: 0.12, ease: "power2.inOut" }, 0.78)
+      .to(view, { deskReading: 0, duration: 0.12, ease: "power2.inOut" }, 0.78)
+      .to(view, { deskZoom: reduced ? 1.1 : 1.42, deskAtX: () => window.innerWidth <= 720 ? 0.58 : 0.62, deskAtY: 0.46, duration: 0.15, ease: "power2.inOut" }, 0.78)
+      .to(".stage canvas", { filter: reduced ? "blur(0px)" : "blur(5px)", duration: 0.045, ease: "sine.in" }, 0.79)
+      .to(".stage canvas", { filter: "blur(0px)", duration: 0.07, ease: "sine.out" }, 0.835)
+      .to(view, { deskRotate: reduced ? 0 : -0.035, duration: 0.1, ease: "sine.inOut" }, 0.84)
+      .fromTo(view, { deskSleep: 1 }, { deskSleep: 0, duration: 0.045, immediateRender: false }, 0.865)
+      // Carry the close-up left under a moving orange/green optical catch.
+      .to(view, { deskShiftX: reduced ? 0 : -0.045, duration: 0.07, ease: "power2.in" }, 0.93)
+      .fromTo(".about__departure-flare", { opacity: 0, xPercent: -10 }, { opacity: reduced ? 0 : 0.85, xPercent: 8, duration: 0.07, ease: "sine.inOut", immediateRender: false }, 0.93)
+      // Let the warm flare overexpose to the same white that reveals Experience.
+      .to(".about__cut-white", { opacity: 1, duration: 0.055, ease: "sine.inOut" }, 0.945)
+      .to({}, { duration: 0.01 }, 0.99);
 
-    // → Contact. The room is back (hidden under the white pages) as soon as
-    // the contact section comes near; as the pages lift off it the camera is
-    // already moving: easing back, the props settling down into place, the
-    // light going to dusk. It keeps moving until the form sheet covers it.
+    // Retire the fixed desk plate at the handoff; restore it when scrolling back.
+    ScrollTrigger.create({
+      trigger: "#experience", start: "top top", end: "bottom top",
+      onEnter: () => { view.desk = 0; },
+      onEnterBack: () => { view.desk = 0; },
+      onLeaveBack: () => { view.desk = 1; },
+    });
+
+    // Contact restores the classroom behind the later pages.
     gsap.timeline({
       defaults: { ease: "none" },
       scrollTrigger: { trigger: "#contact", start: "top bottom", end: "bottom bottom", scrub: reduced ? true : 0.6 },
@@ -141,15 +151,6 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       .fromTo(view, { contactShot: 0, contactPush: 1, particles: 0, scene: 0, character: 0, curtains: 0, props: 0, charLight: 0 }, { contactShot: 1, contactPush: reduced ? 1 : 1.32, particles: 0, scene: 1, character: 1, curtains: 1, props: 1, charLight: 1, duration: 0.01, immediateRender: false }, 0)
       .fromTo(view, { zoom: reduced ? 1 : 1.45, focusX: 10, focusY: -30, lift: reduced ? 0 : 1, dusk: 0, ca: 0.18 },
         { zoom: 1, focusX: 0, focusY: 0, lift: 0, dusk: 1, ca: 0.5, duration: 1, ease: "power2.out", immediateRender: false }, 0);
-
-    // The profile text, locked straight to the scroll (see the opening).
-    gsap.timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: { trigger: "#profile", start: "top top", end: "bottom bottom", scrub: true },
-    })
-      .fromTo(".about__top, .about__bottom", { autoAlpha: 0, y: reduced ? 0 : 12 }, { autoAlpha: 1, y: 0, duration: 0.04, stagger: 0.02, ease: "power2.out", immediateRender: true }, 0.64)
-      .to(".about__top, .about__bottom", { autoAlpha: 0, y: reduced ? 0 : -12, duration: 0.04 }, 0.88)
-      .to({}, { duration: 0.08 }, 0.92);
 
     // Raise the shared DOM character above the white bars only while the
     // profile shot is pinned and before the desk cut.

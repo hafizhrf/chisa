@@ -56,7 +56,7 @@ export function ExperienceSection() {
       shots.forEach((shot, i) => {
         const start = 0.08 + i * 0.168;
         timeline.fromTo(shot, { autoAlpha: 0, y: 12 },
-          { autoAlpha: 1, y: 0, duration: 0.0336, ease: "power1.out" }, i === 0 ? 0.0464 : start - 0.0336)
+          { autoAlpha: 1, y: 0, duration: 0.0336, ease: "power1.out" }, i === 0 ? 0 : start - 0.0336)
           .to(shot, { autoAlpha: 0, y: -12, duration: 0.0336, ease: "power1.in" }, start + 0.1344);
       });
       // Same warm optical catch as the Homepage → Profile character flare.
@@ -64,20 +64,22 @@ export function ExperienceSection() {
       const entrance = gsap.timeline({ paused: true })
         .fromTo(heading, { autoAlpha: 0, y: 12 },
           { autoAlpha: 1, y: 0, duration: 0.4, ease: "power2.out", immediateRender: false }, 0.32)
-        .fromTo(arrival, { scale: 1.3, filter: "blur(6px) brightness(1.35) saturate(0.82)" },
-          { scale: 1, filter: "blur(0px) brightness(1) saturate(1)", duration: 1.05, ease: "power3.out", immediateRender: false }, 0)
-        .fromTo(wipe, { opacity: 1 }, { opacity: 0, duration: 0.18, ease: "power2.out", immediateRender: false }, 0)
-        .fromTo(flare, { opacity: 0, backgroundPosition: "0% 20%" },
-          { opacity: 0.85, duration: 0.16, ease: "power2.out", immediateRender: false }, 0.02)
+        .fromTo(arrival, { scale: 1.16, xPercent: 3, rotation: 1.2 },
+          { scale: 1, xPercent: 0, rotation: 0, duration: 1.25, ease: "power3.out", immediateRender: false }, 0)
+        .fromTo(arrival, { filter: "blur(8px) brightness(1.14) saturate(0.9)" },
+          { filter: "blur(0px) brightness(1) saturate(1)", duration: 1.4, ease: "sine.inOut", immediateRender: false }, 0.08)
+        .fromTo(wipe, { opacity: 1 }, { opacity: 0, duration: 0.6, ease: "sine.inOut", immediateRender: false }, 0)
+        .fromTo(flare, { opacity: 0.85, xPercent: 8 },
+          { opacity: 0.85, xPercent: 0, duration: 0.16, ease: "power2.out", immediateRender: false }, 0)
         .to(flare, { opacity: 0.38, duration: 0.24, ease: "sine.inOut" }, 0.18)
         .to(flare, { opacity: 0, duration: 0.58, ease: "power2.out" }, 0.42)
-        .to(flare, { backgroundPosition: "100% 80%", duration: 0.98, ease: "sine.inOut" }, 0.02);
+        .to(flare, { xPercent: -18, duration: 0.98, ease: "sine.inOut" }, 0.02);
       let entered = false;
       ScrollTrigger.create({
         trigger: el, start: "top top", end: "bottom top",
         onEnter: () => { gsap.set(stage, { autoAlpha: 1 }); if (!entered) { entered = true; setTitlePlay(true); entrance.restart(); } },
-        onEnterBack: () => { setTitlePlay(true); gsap.set(heading, { autoAlpha: 1, y: 0 }); gsap.set(stage, { autoAlpha: 1 }); gsap.set(arrival, { scale: 1, filter: "blur(0px)" }); },
-        onLeave: () => { entrance.pause(); gsap.set(flare, { opacity: 0 }); gsap.set(arrival, { scale: 1, filter: "blur(0px)" }); },
+        onEnterBack: () => { setTitlePlay(true); gsap.set(heading, { autoAlpha: 1, y: 0 }); gsap.set(stage, { autoAlpha: 1 }); gsap.set(arrival, { scale: 1, xPercent: 0, rotation: 0, filter: "blur(0px)" }); },
+        onLeave: () => { entrance.pause(); gsap.set(flare, { opacity: 0 }); gsap.set(arrival, { scale: 1, xPercent: 0, rotation: 0, filter: "blur(0px)" }); },
         onLeaveBack: () => { entered = false; setTitlePlay(false); setTitleCycle(cycle => cycle + 1); entrance.pause(); gsap.set(heading, { autoAlpha: 0, y: 12 }); gsap.set(stage, { autoAlpha: 0 }); gsap.set(flare, { opacity: 0 }); gsap.set(wipe, { opacity: 1 }); },
       });
       ScrollTrigger.refresh();

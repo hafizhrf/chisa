@@ -63,20 +63,22 @@ export function Hero({ revealed }: { revealed: boolean }) {
   );
 }
 
-/**
- * The profile is one long pinned shot (choreography.ts runs it): the camera
- * dollies into the girl while white bars squeeze the frame; she breaks out
- * over the bars, darkens against white in a warm flare, and the cut
- * lands on the top-down desk, framed in a band between the bars, where the
- * profile text sits. Then the bars close to white.
- *
- * The shared CharacterCutout rises above the bars during this pinned shot.
- */
+/** Profile: backlit opening, a bottom reading strip, then a close-up into Experience. */
 export function About() {
   const reduced = useReducedMotion();
   const [play, setPlay] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const flat = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const strip = ref.current!.querySelector<HTMLElement>(".about__reading")!;
+    const measure = () => { view.deskBottom = Math.min(0.8, strip.offsetHeight / window.innerHeight); };
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    window.addEventListener("resize", measure);
+    measure();
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, []);
 
   useEffect(() => {
     const trigger = ScrollTrigger.create({
@@ -98,27 +100,27 @@ export function About() {
       <div className="about__sticky">
         <div ref={flat} className="about__flat" aria-hidden="true" />
         <div className="about__window-shadow" aria-hidden="true"><i /><i /><i /></div>
-        <FluidBars
-          className="fluid--profile"
-          top={
-            <div className="about__top">
-              <div className="about__tilt">
-                <p className="about__eyebrow">Profile</p>
-                <StrokeText key={`profile-${reduced}`} as="h2" text={about.heading} size="clamp(1.8rem, 4.8vw, 4.5rem)" ink="var(--indigo)" play={play || reduced} weight={11} outline={10} />
-                <p className="about__lead"><span>{about.lead}</span></p>
-              </div>
+        <div className="about__vignette" aria-hidden="true" />
+        <FluidBars className="fluid--profile" />
+        <div className="about__reading">
+          <LiquidEdge className="about__wave" />
+          <div className="about__top">
+            <div className="about__tilt">
+              <p className="about__eyebrow">Profile</p>
+              <StrokeText key={`profile-${reduced}`} as="h2" text={about.heading} size="clamp(1.8rem, 3.4vw, 3.6rem)" ink="var(--indigo)" play={play || reduced} weight={11} outline={10} />
+              <p className="about__lead"><span>{about.lead}</span></p>
             </div>
-          }
-          bottom={
-            <div className="about__bottom">
-              <div className="about__tilt">
-                <p className="about__body">{about.body[0]}</p>
-                <ul className="about__facts">{about.stats.map((stat) => <li key={stat.label}><strong>{stat.value}</strong> {stat.label}</li>)}</ul>
-                <p className="about__status">{about.status}</p>
-              </div>
+          </div>
+          <div className="about__bottom">
+            <div className="about__tilt">
+              <p className="about__body">{about.body[0]}</p>
+              <ul className="about__facts">{about.stats.map((stat) => <li key={stat.label}><strong>{stat.value}</strong> {stat.label}</li>)}</ul>
+              <p className="about__status">{about.status}</p>
             </div>
-          }
-        />
+          </div>
+        </div>
+        <div className="about__departure-flare" aria-hidden="true" />
+        <div className="about__cut-white" aria-hidden="true" />
       </div>
     </section>
   );

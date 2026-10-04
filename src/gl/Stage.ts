@@ -33,6 +33,12 @@ export const view = {
   scene: 1,
   desk: 0,
   deskZoom: 1.2,
+  /** Desk tilt (radians) and horizontal departure (viewport widths). */
+  deskRotate: 0,
+  deskShiftX: 0,
+  /** Fit the desk to the image area above the measured Profile reading strip. */
+  deskReading: 0,
+  deskBottom: 0,
   /** Point of the desk plate (0..1 of the image) put at `deskAtX/Y` of the screen: frames her face beside the text. */
   deskFocusX: 0.45,
   deskFocusY: 0.3,
@@ -270,15 +276,17 @@ class SceneModel {
     }
     if (this.desk) {
       const aspect = this.desk.naturalWidth / this.desk.naturalHeight;
-      const ph = Math.max((hw * 2) / aspect, hh * 2) * view.deskZoom;
+      const shotHalf = hh * (1 - view.deskBottom * view.deskReading);
+      const shotCenter = hh - shotHalf;
+      const ph = Math.max((hw * 2) / aspect, shotHalf * 2) * view.deskZoom * (1 + Math.abs(view.deskRotate) * 1.5);
       const pw = ph * aspect;
       // Put the focus point of the image at the chosen spot on screen, but never pull an edge into view.
       let dx = (0.5 - view.deskFocusX) * pw + (view.deskAtX - 0.5) * 2 * hw;
-      let dy = (view.deskFocusY - 0.5) * ph + (0.5 - view.deskAtY) * 2 * hh;
-      const slackX = Math.max(0, pw / 2 - hw), slackY = Math.max(0, ph / 2 - hh);
+      let dy = (view.deskFocusY - 0.5) * ph + (0.5 - view.deskAtY) * 2 * shotHalf;
+      const slackX = Math.max(0, pw / 2 - hw), slackY = Math.max(0, ph / 2 - shotHalf);
       dx = Math.max(-slackX, Math.min(slackX, dx));
-      dy = Math.max(-slackY, Math.min(slackY, dy));
-      const deskItem: Item = { key: "plate:desk", kind: "plate", image: this.desk, x: dx - pointer.x * 20 * para, y: dy + pointer.y * 14 * para, sx: pw, sy: ph, rot: 0, opacity: view.desk, flip: 1 };
+      dy = shotCenter + Math.max(-slackY, Math.min(slackY, dy));
+      const deskItem: Item = { key: "plate:desk", kind: "plate", image: this.desk, x: dx + view.deskShiftX * hw * 2 - pointer.x * 20 * para, y: dy + pointer.y * 14 * para, sx: pw, sy: ph, rot: reduced ? 0 : view.deskRotate, opacity: view.desk, flip: 1 };
       items.push(deskItem);
       // The same shot with her eyes closed, registered to it, faded in on top.
       if (this.deskSleep) items.push({ ...deskItem, key: "plate:desk-sleep", image: this.deskSleep, opacity: view.desk * view.deskSleep });
