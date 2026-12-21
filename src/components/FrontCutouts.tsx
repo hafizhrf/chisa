@@ -1,6 +1,8 @@
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
 import { Stage, view } from "../gl/Stage";
+import { art, useTheme } from "../lib/theme";
+import { DrawnImage } from "./DrawnImage";
 
 /** Sprites drawn in front of the hero's text, for depth: the books and the papers by the name (the curtains stay behind). */
 const FRONT = ["book-purple-left", "book-red", "paper-right-b", "paper-right-c"];
@@ -13,6 +15,7 @@ const FRONT = ["book-purple-left", "book-red", "paper-right-b", "paper-right-c"]
  */
 export function FrontCutouts() {
   const root = useRef<HTMLDivElement>(null);
+  const theme = useTheme();
   useEffect(() => {
     const els = FRONT.map((key) => root.current!.querySelector<HTMLElement>(`[data-key="${key}"]`)!);
     const opening = document.getElementById("opening")!;
@@ -48,10 +51,10 @@ export function FrontCutouts() {
   }, []);
   return (
     <div ref={root} className="front-cutouts" aria-hidden="true">
-      {FRONT.map((key) => (
+      {FRONT.map((key, i) => (
         <div key={key} data-key={key} className="front-cutouts__item">
-          <img src={`/sprites/${key}.png`} alt="" />
-          <img src={`/works/${key}-dusk.webp`} alt="" />
+          <DrawnImage src={art(`/sprites/${key}.png`, theme)} alt="" paper seconds={1.5} delay={0.3 + i * 0.12} />
+          <img src={art(`/works/${key}-dusk.webp`, theme)} alt="" />
         </div>
       ))}
     </div>

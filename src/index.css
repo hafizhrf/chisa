@@ -68,85 +68,92 @@ a { color: inherit; }
 .page { position: relative; z-index: 10; }
 .page > section { scroll-margin-top: 64px; }
 
-/* ── Milestone: a chalkboard shot opening onto a personal savings note ── */
-.milestone { position: relative; background: var(--paper); }
-.milestone__sticky { position: relative; overflow: clip; isolation: isolate; background: var(--paper); }
-.milestone--animated { height: 250svh; }
-.milestone--animated .milestone__sticky { position: sticky; top: 0; height: 100dvh; }
-.milestone__shot { position: absolute; inset: 0; visibility: hidden; }
-.milestone__shot img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
-.milestone__wipe { position: absolute; inset: 0; z-index: 2; background: var(--paper); visibility: hidden; pointer-events: none; }
-.milestone__final {
-  display: grid; grid-template-columns: 1.05fr 1fr; align-items: center;
-  gap: clamp(20px, 4vw, 80px); max-width: 1440px; margin: auto;
-  padding: clamp(80px, 9vh, 120px) var(--gutter);
+/* ── Doodle: the classroom board, free to draw on ─────────────────────── */
+.doodle { position: relative; background: var(--paper); }
+.doodle__stage {
+  --desk: clamp(76px, 11svh, 104px); --girl: clamp(320px, 62svh, 720px); --wood: #c99681; --wood-top: #e3b8a0; --line: #3b2c4b;
+  position: relative; height: 100svh; min-height: 460px; overflow: clip; isolation: isolate; background: #4f6d6e;
 }
-.milestone--animated .milestone__final { height: 100%; box-sizing: border-box; }
-.milestone__portrait { position: relative; height: clamp(320px, 53vw, 570px); }
-.milestone__portrait::before {
-  content: ""; position: absolute; inset: 7% -1% -1% 3%; background: var(--sky);
-  clip-path: polygon(0 0, 100% 3%, 94% 98%, 2% 100%);
+/* The last 100svh are the board turning over like a page. Contact starts early, under it, so it is in place by then. */
+.doodle--animated { z-index: 2; height: 340svh; background: none; pointer-events: none; }
+.doodle--animated .doodle__stage { position: sticky; top: 0; height: 100dvh; pointer-events: auto; }
+.doodle--animated + .contact { margin-top: -200svh; scroll-margin-top: -115svh; }
+.doodle--animated + .contact .contact__hold { height: 130svh; }
+.doodle--animated + .contact .fluid--contact { display: none; }
+.doodle__leaf { display: none; position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+.doodle__leaf-back { stroke: rgba(60, 56, 84, 0.45); stroke-width: 1.2; stroke-linejoin: round; }
+.doodle__leaf-shadow { fill: none; stroke: rgba(24, 26, 44, 0.04); stroke-linejoin: round; transform: translate(-3px, -2px); }
+.doodle__board { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The rail the board hangs from. */
+.doodle__stage::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 14px; background: var(--wood); border-bottom: 1.5px solid var(--line); box-shadow: 0 7px 0 rgba(24, 32, 44, 0.3); pointer-events: none; }
+.doodle__canvas, .doodle__dust { position: absolute; inset: 0; width: 100%; height: 100%; }
+.doodle__canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: var(--cursor); }
+.doodle__canvas.is-armed { touch-action: none; }
+.doodle__dust { pointer-events: none; }
+.doodle__title {
+  position: absolute; left: var(--gutter); top: clamp(64px, 11svh, 116px); max-width: min(46%, 620px); color: #f6f3ea; pointer-events: none;
+  /* Chalk misses the low spots of the board. */
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -1.35'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 5 0 0 0 -1.35'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
 }
-.milestone__panel {
-  position: absolute; inset: 0; background: var(--indigo);
-  clip-path: polygon(3% 0, 100% 5%, 95% 96%, 0 100%);
+.doodle__title h2 { margin: 2px 0 14px; }
+.doodle__title p { margin: 0; opacity: 0; transition: opacity 0.6s ease-out; font-family: var(--font-hand); font-weight: 600; font-size: clamp(1.1rem, 1.7vw, 1.55rem); line-height: 1.5; }
+.doodle__title.is-on p { opacity: 1; }
+.doodle__title .doodle__label { font-size: 1rem; }
+.doodle__touch { display: none; }
+.doodle__girl {
+  position: absolute; left: 73%; top: calc(100% - var(--desk) - var(--girl) * 0.455); height: var(--girl); aspect-ratio: 1460 / 1600;
+  margin-left: calc(var(--girl) * -0.456); transform-origin: 0 0; pointer-events: none;
+  filter: drop-shadow(calc(var(--girl) * 0.035) calc(var(--girl) * 0.022) 0 rgba(24, 32, 44, 0.42));
 }
-.milestone__board-mouse { position: absolute; inset: -5%; }
-.milestone__board {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+.doodle__peek { position: absolute; inset: 0; transform-origin: 50% 80%; }
+.doodle__her { position: absolute; inset: 0; width: 100%; height: 100%; }
+.doodle__desk {
+  position: absolute; inset: auto 0 0; height: var(--desk); box-sizing: border-box; display: flex; align-items: center; gap: 10px clamp(18px, 3vw, 44px);
+  padding: 16px 130px 0 var(--gutter); background: linear-gradient(var(--wood-top) 0 14px, var(--line) 14px 15.5px, var(--wood) 15.5px); border-top: 1.5px solid var(--line);
 }
-.milestone__character-frame {
-  position: absolute; height: 128%; width: auto; max-width: none; left: 50%; bottom: -17%;
-  aspect-ratio: 1600 / 898; transform: translateX(-50%);
+.doodle__pieces, .doodle__actions { display: flex; align-items: center; }
+.doodle__piece { position: relative; display: grid; place-items: center; width: 62px; height: 48px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.doodle__piece i { display: block; width: calc(9px + 37px * var(--left, 1)); height: 13px; border: 1.5px solid var(--line); border-radius: 3px 5px 5px 3px; background: linear-gradient(var(--chalk) 58%, color-mix(in srgb, var(--chalk) 78%, #6b5a9a) 58%); box-shadow: 3px 4px 0 rgba(59, 44, 75, 0.28); transition: transform 0.22s cubic-bezier(0.2, 1.4, 0.4, 1), box-shadow 0.22s; }
+.doodle__piece:nth-child(2) i { rotate: -7deg; }
+.doodle__piece:nth-child(3) i { rotate: 5deg; }
+.doodle__piece:nth-child(4) i { rotate: -3deg; }
+/* Used up: a few crumbs, and the offer of another. */
+.doodle__piece.is-spent i {
+  width: 34px; height: 14px; margin-top: -12px; border: 0; border-radius: 0; box-shadow: none;
+  background: radial-gradient(circle at 5px 10px, var(--chalk) 1.9px, var(--line) 2.3px 3.1px, transparent 3.5px), radial-gradient(circle at 15px 7px, var(--chalk) 3.1px, var(--line) 3.5px 4.4px, transparent 4.8px),
+    radial-gradient(circle at 24px 11px, var(--chalk) 1.4px, var(--line) 1.7px 2.5px, transparent 2.9px), radial-gradient(circle at 30px 6px, var(--chalk) 0.9px, var(--line) 1.2px 1.9px, transparent 2.3px);
 }
-.milestone__character-mouse { width: 100%; height: 100%; }
-.milestone__character { display: block; width: 100%; height: 100%; max-width: none; object-fit: contain; }
-.milestone__scribble {
-  position: absolute; bottom: 8%; left: 4%; padding: 14px 26px;
-  color: var(--indigo); font-family: var(--font-hand); font-weight: 700;
-  font-size: clamp(1.25rem, 2.2vw, 2rem); transform: rotate(-9deg);
-  white-space: nowrap; isolation: isolate;
+.doodle__piece small { position: absolute; inset: auto -4px 1px; color: var(--line); font: 600 0.8rem/1 var(--font-hand); white-space: nowrap; }
+@media (hover: hover) { .doodle__piece.is-spent:hover small { text-decoration: underline; text-underline-offset: 3px; } }
+.doodle__piece--eraser { width: 84px; }
+.doodle__piece--eraser i { width: 66px; height: 26px; border-radius: 4px; background: linear-gradient(#5e78b8 0 46%, var(--line) 46% 51%, #efe6dc 51%); }
+.doodle__piece[aria-pressed="true"] i { transform: translateY(-9px) rotate(-14deg); box-shadow: 5px 13px 0 -1px rgba(59, 44, 75, 0.22); }
+@media (hover: hover) { .doodle__piece:hover:not([aria-pressed="true"]) i { transform: translateY(-3px); } }
+.doodle__actions { gap: clamp(14px, 1.8vw, 28px); }
+.doodle__actions button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--line); font: 600 1.02rem var(--font-hand); cursor: pointer; white-space: nowrap; }
+.doodle__actions button:disabled { opacity: 0.45; cursor: default; }
+@media (hover: hover) { .doodle__actions button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 5px; } }
+.doodle__desk :focus-visible { outline-color: var(--line); }
+@media (pointer: coarse) { .doodle__touch { display: block; opacity: 0.85; } }
+@media (max-width: 760px) {
+  .doodle__stage { --desk: 122px; --girl: clamp(260px, 45svh, 420px); }
+  .doodle--animated { height: 315svh; }
+  .doodle__desk { flex-wrap: wrap; align-content: center; gap: 0 20px; padding: 14px 70px 0 var(--gutter); }
+  .doodle__piece { width: 52px; }
+  .doodle__piece--eraser { width: 74px; }
+  .doodle__title { max-width: calc(100% - 2 * var(--gutter)); }
+  .doodle__girl { left: 66%; }
 }
-.milestone__scribble svg {
-  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: -1;
-  fill: var(--paper); stroke: var(--indigo); stroke-width: 1.5px; stroke-linejoin: round;
-}
-.milestone__note { position: relative; }
-.milestone__jp {
-  display: inline-block; margin: 8px 0 0 6px; font-family: var(--font-hand);
-  font-size: clamp(1.2rem, 2.2vw, 2rem); font-weight: 700; letter-spacing: 0.09em;
-  transform: rotate(-3deg); color: var(--indigo);
-  background: linear-gradient(transparent 70%, var(--lilac) 70% 93%, transparent 93%);
-}
-.milestone__body { max-width: 38ch; font-size: clamp(1rem, 1.45vw, 1.35rem); margin: 22px 0 32px; }
-.milestone__saving > span { font-family: var(--font-hand); font-size: 1.1rem; }
-.milestone__amount { margin: 8px 0 12px; line-height: 1.35; font-size: clamp(1.5rem, 2.8vw, 2.8rem); font-weight: 700; }
-.milestone__amount > span { font-size: 0.62em; font-weight: 500; white-space: nowrap; }
-.milestone__progress svg { display: block; width: 100%; height: 20px; overflow: visible; fill: none; }
-.milestone__track-line { stroke: var(--indigo); stroke-opacity: 0.2; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 1; }
-.milestone__fill-line { stroke: var(--rose); stroke-width: 5; stroke-linecap: butt; }
-.milestone__status { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0 0; font-size: 0.85rem; }
-@media (max-width: 700px) {
-  .milestone--animated { height: 220svh; }
-  .milestone__final { grid-template-columns: 1fr; gap: 16px; padding: 64px var(--gutter) 36px; }
-  .milestone__portrait { height: clamp(200px, 31svh, 320px); width: min(100%, 420px); justify-self: center; }
-  .milestone__note { width: min(100%, 460px); justify-self: center; }
-  .milestone__body { margin: 18px 0 22px; max-width: 42ch; }
-  .milestone__saving > span { font-size: 1rem; }
-  .milestone__amount { margin: 5px 0 8px; }
-  .milestone__status { font-size: 0.8rem; }
-  .milestone__scribble { bottom: 8%; left: 4%; padding: 8px 18px; font-size: 1.25rem; }
-  .milestone__jp { font-size: 1.1rem; margin-top: 4px; }
-}
-@media (max-height: 740px) and (min-width: 701px) {
-  .milestone__portrait { height: 65svh; }
-  .milestone__final { padding-top: 70px; padding-bottom: 40px; }
-}
-@media (max-height: 700px) and (max-width: 700px) {
-  .milestone__portrait { height: 25svh; }
-  .milestone__final { gap: 10px; padding-top: 54px; padding-bottom: 20px; }
-  .milestone__body { margin: 12px 0 16px; }
-}
+
+/* A word sketched in pencil (the sketch theme's Skills). */
+.sketch-word { display: inline-block; max-width: 100%; }
+.sketch-word svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+.sketch-word text { font: 600 100px "Klee One", cursive; }
+.sw-rule { fill: none; stroke: var(--indigo); stroke-width: 0.8; opacity: 0.34; stroke-dasharray: 1 1; }
+.sw-line { fill: none; stroke: var(--indigo); stroke-width: 1.9; stroke-linecap: round; stroke-dasharray: 860 860; }
+.sw-loose { fill: none; stroke: var(--indigo); stroke-width: 0.8; opacity: 0.45; stroke-dasharray: 860 860; }
+.sw-shade { fill: none; stroke: var(--indigo); stroke-width: 1.15; opacity: 0.62; stroke-linejoin: round; stroke-dasharray: 1 1; }
 
 /* ── Brush lettering ─────────────────────────────────────────────────── */
 .stroke-text { display: block; margin: 0; line-height: 0; }
@@ -211,7 +218,7 @@ a { color: inherit; }
 /* ── Front cut-outs: books and curtains drawn over the page's titles ──── */
 .front-cutouts { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; }
 .front-cutouts__item { position: absolute; top: 0; left: 0; visibility: hidden; transform-origin: center; will-change: transform, opacity; }
-.front-cutouts__item img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.front-cutouts__item img, .front-cutouts__item canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .front-cutouts__item img:last-child { opacity: 0; }
 
 /* ── Intro ───────────────────────────────────────────────────────────── */
@@ -248,65 +255,41 @@ a { color: inherit; }
 .experience__visual { position: relative; height: 40svh; overflow: hidden; }
 .experience__arrival { position: absolute; inset: 0; transform-origin: 55% 65%; }
 .experience__camera { position: absolute; inset: -3%; transform-origin: 55% 50%; }
-.experience__camera img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
+.experience__camera img, .experience__camera canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 55% 50%; }
 .experience__bloom { opacity: 0.3; }
 .experience__flare { display: none; position: absolute; inset: -12%; opacity: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(ellipse 46% 70% at 78% 44%, rgba(255,115,62,.9), transparent 82%), radial-gradient(ellipse 55% 75% at 50% 62%, rgba(255,216,86,.7), transparent 82%), radial-gradient(ellipse 45% 65% at 20% 55%, rgba(137,170,91,.75), transparent 83%); }
 .experience--animated .experience__flare { display: block; }
 .experience__paper { position: relative; background: var(--paper); padding: 38px var(--gutter) 48px; }
-.experience__paper h2 { margin: 0 0 30px; color: var(--ink); font: 1.15rem var(--font-display); }
+.experience__paper h2 { max-width: 680px; margin: 0 auto 14px; color: var(--indigo); font: 1.15rem var(--font-display); }
 .experience__jp { display: block; margin-top: 6px; font-family: var(--font-hand); font-size: clamp(2rem, 3vw, 3rem); line-height: 1.2; }
 .experience__entries { max-width: 680px; margin: auto; }
 .experience__entry { padding: 28px 0; border-bottom: 1px solid var(--line); }
 .experience__entry:last-child { border-bottom: 0; }
-/* Lyric pills: white, dashed cobalt edge, heavy and light weights in one phrase. */
-.experience__pill { display: flex; width: fit-content; max-width: 100%; margin: 0; padding: 0.4em 1.05em; background: #fff; border: 1px dashed color-mix(in srgb, var(--ui) 55%, transparent); border-radius: 999px; box-shadow: 0 3px 10px rgba(28, 122, 248, 0.1); color: var(--ui); line-height: 1.35; }
-.experience__period { margin: 0 0 14px; font-size: 14px; font-weight: 400; }
-.experience__period b { font-weight: 800; }
+.experience__period { margin: 0 0 8px; font-size: 14px; }
 .experience__entry h3 { margin: 0; font-family: var(--font-display); font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.2; overflow-wrap: anywhere; }
-.experience__role { margin: 14px 0 20px 1.6em; font-size: 1rem; font-weight: 700; }
-.experience__description { margin: 0; font-size: clamp(14px, 1.2vw, 18px); line-height: 1.65; max-width: 48ch; }
-.experience__sequence { margin: 24px 0 0; color: var(--ink); font-size: 13px; }
-.experience__log, .experience__keyword { display: none; }
+.experience__role { margin: 4px 0 14px; font-size: 1rem; font-weight: 700; }
+.experience__description { margin: 0; font-size: clamp(15px, 1.2vw, 18px); line-height: 1.65; max-width: 60ch; }
 .experience__wipe { display: none; }
-.experience--animated { height: 420svh; margin-top: -100svh; background: transparent; pointer-events: none; }
+.experience--animated { height: 480svh; margin-top: -100svh; background: transparent; pointer-events: none; }
 .experience--animated .experience__stage { position: sticky; top: 0; height: 100dvh; background: var(--paper); pointer-events: auto; }
 .experience--animated .experience__visual { position: absolute; inset: 0; height: auto; }
-.experience--animated .experience__paper { position: absolute; right: 0; top: 0; bottom: 0; width: clamp(360px, 35vw, 500px); padding: 90px 36px 36px 64px; display: flex; flex-direction: column; justify-content: center; }
-.experience--animated .experience__paper::before { content: ""; position: absolute; inset: 0 auto 0 -90px; width: 91px; background: var(--paper); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-.experience--animated .experience__paper h2 { margin-bottom: 28px; }
-.experience--animated .experience__paper { padding-top: 72px; }
-.experience--animated .experience__entries { display: grid; width: 100%; margin: 0; }
-.experience--animated .experience__entry { grid-area: 1 / 1; padding: 0; border: 0; }
-.experience--animated .experience__sequence { display: none; }
-/* Every role reached so far stays written on its rule, like the MV's lyric log. */
-.experience--animated .experience__log { display: block; margin: 26px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--ui); }
-.experience__log li { height: 20px; padding-left: 2px; border-bottom: 1px dashed color-mix(in srgb, var(--ui) 30%, transparent); line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.experience__log li { color: transparent; }
-.experience__log li.is-on { color: color-mix(in srgb, var(--ui) 55%, transparent); }
-.experience__log li.is-current { color: var(--ui); font-weight: 700; }
-.experience__log span { margin-right: 10px; font-weight: 700; }
-.experience--animated .experience__keyword { display: block; position: absolute; left: clamp(20px, 5vw, 72px); bottom: 11svh; z-index: 1; width: min(54vw, 720px); pointer-events: none; }
-@media (max-height: 799px) {
-  .experience--animated .experience__log { display: none; }
-  .experience--animated .experience__sequence { display: block; }
-}
+/* Depth of field: the corridor goes soft behind the book. On the camera, whose bleed keeps the blurred edges out of view. */
+.experience--animated .experience__camera { filter: blur(0); transition: filter 1.3s cubic-bezier(0.35, 0, 0.25, 1); }
+.experience--focused .experience__camera { filter: blur(clamp(2.5px, 0.34vw, 9px)); }
+/* The book is drawn on a canvas; the words stay here for anyone not looking at it. */
+.experience__book { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.experience__book canvas { display: block; width: 100%; height: 100%; }
+.experience--animated .experience__paper { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+/* Either half of the book turns the page. */
+.experience__turn { position: absolute; z-index: 2; top: 14%; bottom: 14%; width: min(38%, 640px); padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.experience__turn--back { right: 50%; }
+.experience__turn--on { left: 50%; }
+.experience__turn:disabled { cursor: default; }
+.experience__turn:focus-visible { outline: 2px solid var(--indigo); outline-offset: -8px; }
 .experience--animated .experience__wipe { display: block; position: absolute; inset: 0; z-index: 3; background: var(--paper); pointer-events: none; }
 @media (max-width: 700px) {
-  .experience--animated .experience__visual { bottom: auto; height: calc(100% - var(--experience-paper-height, 390px)); }
-  .experience__camera, .experience__camera img { object-position: 42% 65%; transform-origin: 55% 65%; }
-  .experience--animated .experience__paper { top: auto; width: 100%; padding: 26px var(--gutter) 30px; justify-content: center; }
-  .experience--animated .experience__paper::before { inset: -16px 0 auto; width: 100%; height: 17px; clip-path: polygon(0 100%, 100% 0, 100% 100%); }
-  .experience--animated .experience__paper h2 { margin-bottom: 18px; font-size: 1rem; }
-  .experience--animated .experience__log { display: none; }
-  .experience--animated .experience__sequence { display: block; }
-  .experience--animated .experience__keyword { left: var(--gutter); bottom: calc(var(--experience-paper-height, 390px) + 28px); width: calc(100% - 2 * var(--gutter)); }
-  .experience--animated .experience__entries { display: grid; height: auto; flex: none; }
-  .experience--animated .experience__entry { position: relative; inset: auto; grid-area: 1 / 1; }
+  .experience__camera, .experience__camera img, .experience__camera canvas { object-position: 42% 65%; transform-origin: 55% 65%; }
   .experience__entry h3 { font-size: 28px; }
-  .experience__role { margin: 10px 0 14px; font-size: 15px; }
-  .experience__description { font-size: 14px; line-height: 1.5; }
-  .experience--animated .experience__description { font-size: 16px; line-height: 1.6; }
-  .experience__sequence { margin-top: 16px; }
 }
 
 .hud { position: fixed; inset: 0 0 auto; z-index: 76; pointer-events: none; transition: opacity 0.6s; }
@@ -379,7 +362,8 @@ a { color: inherit; }
 .hero__title.is-in .hero__role { opacity: 1; translate: 0 0; }
 .hero__scroll {
   position: absolute;
-  right: var(--gutter);
+  /* Clear of the turned-up corner. */
+  right: calc(var(--gutter) + 90px);
   bottom: 56px;
   display: grid;
   justify-items: center;
@@ -436,7 +420,7 @@ a { color: inherit; }
   background: radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(45, 38, 48, 0.05) 68%, rgba(45, 38, 48, 0.19) 100%);
 }
 .character-cutout { position: fixed; z-index: 9; top: 0; left: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; transform-origin: center; }
-.character-cutout img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.character-cutout img, .character-cutout canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Keep the illustration's internal detail visible in the backlit profile beat. */
 .character-cutout__shadow { opacity: 0; filter: brightness(0.31) saturate(0.68) contrast(1.1) drop-shadow(10px 14px 7px rgba(60, 52, 60, 0.18)); }
 /* The light is clipped by the source PNG's alpha, so the white field stays white. */
@@ -557,12 +541,12 @@ html.reduce-motion .hero__role, html.reduce-motion .hero__scroll { transition: n
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.65s ease-out;
+  transition: opacity 0.95s ease-in-out;
 }
 .board.is-in .board__color { opacity: 1; }
 .board__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.9s ease-in-out; }
 /* The base take is always under the others, so a crossfade never shows white. */
-.board__img:first-child, .board__img.is-shown { opacity: 1; }
+.board__img:first-child, .board__img:first-child + canvas, .board__img.is-shown { opacity: 1; }
 .board__frame { transition: scale 0.8s cubic-bezier(0.2, 0.9, 0.3, 1); }
 /* Scale the whole frame (greyscale and colour together), never one layer, so they always line up. */
 .board:hover .board__frame { scale: 1.05; }
@@ -636,7 +620,7 @@ html.reduce-motion .hero__role, html.reduce-motion .hero__scroll { transition: n
   paint-order: stroke fill;
 }
 /* Lettering and tails pop in when the camera lands on the panel. */
-.board .letter { opacity: 0; transition: opacity 0.12s, scale 0.3s cubic-bezier(0.2, 1.6, 0.4, 1); scale: 0.8; }
+.board .letter { opacity: 0; transition: opacity 0.35s ease-out, scale 0.5s cubic-bezier(0.2, 1.25, 0.4, 1); scale: 0.92; }
 .board.is-in .letter { opacity: 1; scale: 1; }
 .board__tags { font-size: 0.8rem; color: var(--ink); }
 
@@ -877,3 +861,102 @@ html.reduce-motion .board:hover .board__still { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   html:not(.full-motion) .marquee__track { animation: none; }
 }
+
+/* ── The turned-up corner, and the change from one theme to the other ─── */
+.corner { position: fixed; right: 0; bottom: 0; z-index: 77; pointer-events: none; transition: opacity 0.6s; }
+.corner.is-hidden { opacity: 0; visibility: hidden; }
+html.is-turning .corner__button { pointer-events: none; }
+.corner__paper { position: absolute; right: 0; bottom: 0; overflow: hidden; }
+.corner__under { fill: #fff; }
+.corner__shadow { fill: rgba(38, 34, 58, 0.42); transform: translate(-3px, -2px); }
+.corner__flap { stroke: rgba(60, 56, 84, 0.2); stroke-width: 0.8; stroke-linejoin: round; }
+.corner__button {
+  position: absolute; right: 0; bottom: 0; width: 92px; height: 92px; padding: 0;
+  border: 0; background: none; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent;
+}
+.corner__button:focus-visible { outline: none; }
+.corner__button:focus-visible + .corner__paper .corner__flap { stroke: var(--indigo); stroke-width: 3; }
+@media (max-width: 699px) { .corner__button { width: 64px; height: 64px; } }
+/* The old page fades off; under it the new one is live, its pictures being drawn. */
+html.is-redrawing::view-transition-old(root) { z-index: 1; mix-blend-mode: normal; animation: redraw-away 0.55s ease-out both; }
+html.is-redrawing::view-transition-new(root) { mix-blend-mode: normal; animation: none; }
+@keyframes redraw-away { to { opacity: 0; } }
+/* A picture being drawn: the canvas beside it stands in (DrawnImage). */
+img[data-undrawn] { visibility: hidden !important; }
+canvas[data-idle] { display: none !important; }
+
+/* ── Rough-sketch theme: the same page redrawn in pencil ─────────────── */
+html.sketch {
+  --sky: #d9d9dd;
+  --lilac: #dcdce0;
+  --indigo: #2a2930;
+  --sun: #f6f6f4;
+  --ink: #2a2930;
+  --rose: #55535c;
+  --ui: #3a3942;
+  --key: #ffffff;
+  --line: rgba(42, 41, 48, 0.3);
+  --font-display: "Klee One", "Zen Kaku Gothic New", cursive;
+  --font-body: "Klee One", "Zen Kaku Gothic New", cursive;
+}
+html.sketch body { font-weight: 600; }
+/* Grain of the paper: specks over everything but the turned-up corner. */
+html.sketch body::after {
+  content: ""; position: fixed; inset: 0; z-index: 75; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .16 0 0 0 0 .16 0 0 0 0 .18 0 0 0 1.6 -.82'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)' opacity='.34'/%3E%3C/svg%3E");
+}
+
+/* Brush titles become drawn block letters: a graphite outline, hatched inside. */
+html.sketch .st-shadow { stroke: var(--indigo); stroke-width: calc(var(--w) * 1.06) !important; }
+html.sketch .st-ink { stroke: url(#hatch); stroke-width: calc(var(--w) * 0.8) !important; }
+html.sketch .st-offset { transform: none; }
+html.sketch .hero__sub .st-ink { stroke: var(--indigo); }
+html.sketch .hero__sub .st-shadow { stroke: #fff; stroke-width: calc(var(--w) * 1.9) !important; }
+html.sketch .st-fringe { display: none; }
+html.sketch .hero h1 svg, html.sketch .section-title svg { filter: url(#pencil) drop-shadow(0 0 3px #fff); }
+html.sketch .ink-text { --ink-shadow: transparent !important; }
+html.sketch .skills__word { text-shadow: none; filter: url(#pencil); }
+html.sketch .contact-title { font-family: var(--font-body); color: #fff; -webkit-text-stroke: 0.05em var(--indigo); paint-order: stroke fill; text-shadow: 0.035em 0.045em 0 #fff, 0.06em 0.07em 0 rgba(42, 41, 48, 0.5); }
+
+/* Light has no colour here: flares are the white of an eraser. */
+html.sketch .experience__bloom, html.sketch .contact__bloom-glow, html.sketch .ofx-streak, html.sketch .contact__streak, html.sketch .contact__edge, html.sketch .ofx-ring,
+html.sketch .experience__flare, html.sketch .about__departure-flare { display: none !important; }
+html.sketch .character-cutout__flare {
+  background:
+    radial-gradient(ellipse 46% 60% at 79% 43%, rgba(255, 255, 255, 0.85), transparent 82%),
+    radial-gradient(ellipse 50% 66% at 50% 58%, rgba(255, 255, 255, 0.6), transparent 82%);
+}
+html.sketch .character-cutout__flare { -webkit-mask-image: url('/sketch/sprites/character.webp'); mask-image: url('/sketch/sprites/character.webp'); }
+html.sketch .leak, html.sketch .ofx { filter: grayscale(1); }
+html.sketch .contact__bloom-wash { background: none; }
+html.sketch .contact__shade { background: #fff; }
+/* White on a white drawing would have no edge: the form is on toned paper here, its edge drawn. (The wave is flipped, so its shadow falls upwards.) */
+html.sketch .contact__sheet { --paper: #e8e7e4; }
+html.sketch .contact__wave { filter: drop-shadow(0 1.7px 0 var(--indigo)) drop-shadow(0 5px 5px rgba(42, 41, 48, 0.22)); }
+
+/* Lines ruled by hand. */
+html.sketch .btn { border: 1.6px solid var(--indigo); border-radius: 255px 16px 225px 18px / 18px 225px 16px 255px; box-shadow: none; }
+html.sketch .btn--solid { color: var(--indigo); background: repeating-linear-gradient(-52deg, #fff 0 4px, #d4d4d8 4px 5.2px); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
+/* No greyscale print underneath: how far a panel is drawn says whether the camera has been there. */
+html.sketch .board__color { opacity: 1; transition: none; }
+html.sketch .corner__flap { stroke: rgba(42, 41, 48, 0.6); stroke-width: 1.3; }
+html.sketch .comic-page__borders polygon { stroke: var(--indigo); }
+html.sketch .intro__panel::after { background-image: url('/sketch/bg/scene-still-1600.webp'); background-color: #fff; }
+html.sketch .doodle__stage { --wood: #fff; --wood-top: #fff; --line: #2a2930; background: #fff; }
+html.sketch .doodle__board { opacity: 0.3; }
+html.sketch .doodle__title { -webkit-mask: none; mask: none; color: var(--indigo); }
+html.sketch .doodle__desk { background: linear-gradient(#fff 0 14px, #2a2930 14px 15.5px, transparent 15.5px), repeating-linear-gradient(-52deg, #fff 0 6px, #cfcfd4 6px 7.1px); }
+html.sketch .doodle__stage::before { background: repeating-linear-gradient(-52deg, #fff 0 5px, #a9a9b0 5px 6.2px); box-shadow: none; }
+html.sketch .doodle__girl { filter: none; }
+html.sketch .doodle__leaf-back { stroke: rgba(42, 41, 48, 0.75); stroke-width: 1.5; }
+html.sketch .doodle__piece:where(:not(.is-spent)) i { background: linear-gradient(#fff 34%, var(--chalk) 34% 66%, #fff 66%); box-shadow: none; }
+html.sketch .doodle__piece small { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 5px #fff; }
+html.sketch .doodle__piece--eraser i { background: linear-gradient(#fff 0 46%, var(--line) 46% 51%, #ececef 51%); }
+html.sketch .doodle__actions button { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 5px #fff; }
+html.sketch .doodle__title .st-ink, html.sketch .section-title .st-ink { stroke: url(#hatch-wide); }
+html.sketch .marquee__track--reverse { color: rgba(42, 41, 48, 0.62); }
+html.sketch .modal__photo { background: #fff; box-shadow: 0 0 0 1.6px var(--indigo), 5px 7px 0 rgba(42, 41, 48, 0.16); }
+html.sketch .modal__photo img, html.sketch .modal video { filter: grayscale(1) contrast(1.08); }
+html.sketch .modal__info { box-shadow: 0 0 0 1.6px var(--indigo); border-radius: 12px 4px 14px 5px / 5px 14px 4px 12px; }
+html.sketch .modal__line { box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { html.sketch { scrollbar-color: rgba(42, 41, 48, 0.4) transparent; } }

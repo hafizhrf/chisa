@@ -35,16 +35,11 @@ checklist lainnya masih ditunda. Referensi: MV lokal `珠乃井ナナ】.mp4` (s
   panel Works pertama. Pertahankan handoff kamera yang sudah berjalan.
 - [ ] **Works → Skills** — 00:54–01:12. Kamera keluar dari panel terakhir, lalu
   judul skill mengambil alih bidang tersebut.
-- [ ] **Skills → Milestone** — 00:30–00:48. Huruf/garis terakhir menjadi coretan
-  papan tulis sebelum karakter Milestone masuk.
-- [ ] **Milestone → Contact** — 04:12–04:30. Panel papan tulis bergeser seperti
-  halaman dan memperlihatkan classroom dusk.
+- [x] **Doodle → Contact** — 04:12–04:30. Papan tulis dibalik dari pojoknya seperti
+  halaman dan memperlihatkan langit senja Contact di baliknya.
 
 ## Cerita dan halaman tambahan
 
-- [ ] **Breakdown Milestone** — 02:24–02:36. Ilustrasi saat ini → catatan menabung
-  → tujuan commission. Progress tetap berdasarkan nominal sebenarnya; aset prototipe
-  tidak diberi label sebagai sketsa artist.
 - [ ] **Contact sebagai outro/liner notes** — 04:12–04:30. Classroom tenang, lembar
   contact, dan credits kecil yang memiliki fungsi jelas.
 - [ ] **Process / 制作ノート** — 02:24–02:36. Tiga panel ringkas setelah Works:

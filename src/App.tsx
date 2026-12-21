@@ -9,6 +9,7 @@ import { ExperienceSection } from "./sections/Experience";
 import { Intro } from "./components/Intro";
 import { LightLeak } from "./components/LightLeak";
 import { OpticalFx } from "./components/OpticalFx";
+import { PageCorner } from "./components/PageCorner";
 import { WorkModal } from "./components/WorkModal";
 import type { Work } from "./content";
 import { Stage, view } from "./gl/Stage";
@@ -17,7 +18,7 @@ import { flare, tickFlare } from "./lib/flare";
 import { isReduced, onMotionChange } from "./lib/motion";
 import { startPointer, tickPointer } from "./lib/pointer";
 import { About, Contact, Hero, Skills, Works } from "./sections/Sections";
-import { Milestone } from "./sections/Milestone";
+import { Doodle } from "./sections/Doodle";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -114,7 +115,7 @@ export default function App() {
         <ExperienceSection />
         <Works onOpen={setWork} />
         <Skills />
-        <Milestone />
+        <Doodle />
         <Contact />
       </main>
       <CharacterCutout />
@@ -123,6 +124,7 @@ export default function App() {
       <LightLeak />
       <OpticalFx />
       <Hud active={active} hidden={!revealed} />
+      <PageCorner hidden={!introDone} />
       {stage || introFallback ? <Intro ready={stage?.ready ?? Promise.resolve()} onReveal={onReveal} onDone={onDone} /> : null}
       <WorkModal work={work} onClose={() => setWork(null)} />
     </>

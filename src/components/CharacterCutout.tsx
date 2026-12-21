@@ -1,10 +1,13 @@
 import gsap from "gsap";
 import { useEffect, useRef } from "react";
 import { Stage, view } from "../gl/Stage";
+import { art, useTheme } from "../lib/theme";
+import { DrawnImage } from "./DrawnImage";
 
 /** One image element carries the character from the opening into the profile. */
 export function CharacterCutout() {
   const root = useRef<HTMLDivElement>(null);
+  const src = art("/sprites/character.png", useTheme());
 
   useEffect(() => {
     const el = root.current!;
@@ -34,8 +37,8 @@ export function CharacterCutout() {
 
   return (
     <div ref={root} className="character-cutout" aria-hidden="true">
-      <img src="/sprites/character.png" alt="" />
-      <img className="character-cutout__shadow" src="/sprites/character.png" alt="" />
+      <DrawnImage src={src} alt="" paper delay={0.15} />
+      <img className="character-cutout__shadow" src={src} alt="" />
       <i className="character-cutout__flare" />
     </div>
   );

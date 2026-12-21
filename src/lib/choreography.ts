@@ -9,6 +9,8 @@ import { view } from "../gl/Stage";
 export const setupChoreography = ({ setActive, reduced }: { setActive: (index: number) => void; reduced: boolean }) => {
   const ctx = gsap.context(() => {
     const push = () => reduced ? 1 : window.innerWidth < 700 ? 1.45 : 2.1;
+    // Contact normally opens from white bars; under the board turning over like a page it is already there, and gets the length of the turn.
+    const underBoard = () => !!document.querySelector(".doodle--animated");
     const bars = ".fluid--profile";
     gsap.set(".about__reading", { autoAlpha: 0, yPercent: 0 });
     gsap.set(".about__departure-flare", { opacity: 0 });
@@ -24,7 +26,7 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
     const order = letters.map((_, i) => i).sort((a, b) => ((a * 7919) % 13) - ((b * 7919) % 13));
     // Lenis already eases the scroll. Keep this camera on the same scroll
     // position as the title and the next shot, so the handoff cannot jump.
-    gsap.timeline({
+    const room = gsap.timeline({
       defaults: { ease: "none" },
       scrollTrigger: { trigger: "#opening", start: "top top", end: "bottom bottom", scrub: true },
     })
@@ -141,6 +143,12 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       onEnter: () => { view.desk = 0; },
       onEnterBack: () => { view.desk = 0; },
       onLeaveBack: () => { view.desk = 1; },
+      // A refresh (a new theme, a resized window) plays the profile through again wherever
+      // the reader is: past it that leaves its desk up, before it its first camera position.
+      onRefresh: (self) => {
+        if (self.scroll() >= self.start) view.desk = 0;
+        else if (!profile.progress()) room.render(room.time(), true, true);
+      },
     });
 
     // Contact restores the classroom behind the later pages.
@@ -170,7 +178,7 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       .to(".contact__streak", { autoAlpha: 0, scaleX: 1.4, xPercent: 6, duration: 0.6, ease: "power1.in" }, 0.32);
     gsap.timeline({
       scrollTrigger: {
-        trigger: "#contact", start: "top top", end: "top -40%", scrub: reduced ? true : 0.5,
+        trigger: "#contact", start: "top top", end: () => underBoard() ? "top -90%" : "top -40%", scrub: reduced ? true : 0.5,
         onUpdate: self => {
           if (!reduced && !leaked && self.direction > 0 && self.progress > 0.35) {
             leaked = true;
@@ -208,13 +216,19 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
       onLeaveBack: () => { view.front = 1; },
     });
 
-    SECTIONS.forEach((section, index) => {
-      ScrollTrigger.create({
+    // Sections overlap where one hands over to the next: the later one counts.
+    const places: ScrollTrigger[] = [];
+    const locate = () => {
+      const at = places.findLastIndex((place) => place.isActive);
+      if (at >= 0) setActive(at);
+    };
+    SECTIONS.forEach((section) => {
+      places.push(ScrollTrigger.create({
         trigger: `#${section.id}`,
-        start: "top 55%",
+        start: () => section.id === "contact" && underBoard() ? "top -50%" : "top 55%",
         end: "bottom 55%",
-        onToggle: (self) => self.isActive && setActive(index),
-      });
+        onToggle: locate,
+      }));
     });
     return () => {
       gsap.ticker.remove(syncPopout);

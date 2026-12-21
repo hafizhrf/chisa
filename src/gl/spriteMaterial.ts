@@ -37,8 +37,23 @@ const fragment = /* glsl */ `
   uniform vec2 uSize;         // this layer's size on screen, world units
   uniform float uCA;          // chromatic aberration amount
   uniform float uBlur;        // focus blur radius, world units
+  uniform float uSketch;      // 1 in the pencil theme
+  uniform float uRedraw;      // which redraw of the lines this is
+  uniform sampler2D uOrder;   // when the pencil reaches each pixel
+  uniform float uDrawn;       // how much of the drawing is done (1 = all of it)
   varying vec2 vUv;
   varying vec2 vWorld;
+
+  float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
 
   vec4 focusSample(vec2 uv) {
     if (uBlur < 0.001) return texture2D(map, uv);
@@ -60,9 +75,15 @@ const fragment = /* glsl */ `
     // screen's centre, growing toward the edges, as a lens does. uCA = 0 is exact.
     vec2 fromCentre = (vWorld - uCam) / uHalf;
     vec2 off = fromCentre * uCA * 7.0 / uSize;
-    vec4 tex = focusSample(vUv);
-    vec4 texR = focusSample(vUv - off);
-    vec4 texB = focusSample(vUv + off);
+    vec2 at = vUv;
+    if (uSketch > 0.5) {
+      // Every redraw of a pencil line lands a hair off the last one.
+      vec2 px = vUv * uSize / 95.0;
+      at += (vec2(noise(px + uRedraw * 7.31), noise(px + 40.0 - uRedraw * 5.17)) - 0.5) * 4.4 / uSize;
+    }
+    vec4 tex = focusSample(at);
+    vec4 texR = focusSample(at - off);
+    vec4 texB = focusSample(at + off);
     float a = max(tex.a, max(texR.a, texB.a));
     if (a < 0.002) discard;
     vec3 col = vec3(texR.r * texR.a, tex.g * tex.a, texB.b * texB.a) / max(a, 1e-3);
@@ -93,6 +114,17 @@ const fragment = /* glsl */ `
     vec3 dusk = col * uGrade + (1.0 - col) * vec3(0.05, 0.0, 0.12);
     col = mix(col, dusk, uGradeMix);
     col *= uFlip < 0.0 ? 0.86 : 1.0;
+
+    // Light only bleaches graphite; it brings no colour to it.
+    if (uSketch > 0.5) col = vec3(dot(col, vec3(0.3, 0.59, 0.11)));
+
+    // Until the pencil gets there it is blank paper, cut to the layer's shape.
+    if (uDrawn < 1.0) {
+      float turn = texture2D(uOrder, at).r, now = uDrawn * 1.12;
+      float here = smoothstep(turn, turn + 0.03, now);
+      float fresh = here * (1.0 - smoothstep(turn + 0.03, turn + 0.1, now));
+      col = mix(vec3(1.0), mix(col, col * col, fresh * 0.6), here);
+    }
 
     float outA = a * uOpacity;
     gl_FragColor = vec4(col * outA, outA);
@@ -128,6 +160,10 @@ export const createSpriteMaterial = (texture: THREE.Texture, opts: { rim?: numbe
       uSize: { value: new THREE.Vector2(1, 1) },
       uCA: { value: 0 },
       uBlur: { value: 0 },
+      uSketch: { value: 0 },
+      uRedraw: { value: 0 },
+      uOrder: { value: null as THREE.Texture | null },
+      uDrawn: { value: 1 },
     },
   });
 

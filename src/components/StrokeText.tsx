@@ -191,13 +191,13 @@ export function StrokeText({
         viewBox={`${-PAD} ${-PAD} ${width} ${height}`}
         // As tall as `size`, unless that would overflow the container's width.
         // `size` is the height of one line.
-        style={{ width: `min(100%, calc(${size} * ${lines} * ${(width / height).toFixed(4)}))`, height: "auto", aspectRatio: `${width} / ${height}` }}
+        style={{ width: `min(100%, calc(${size} * ${lines} * ${(width / height).toFixed(4)}))`, height: "auto", aspectRatio: `${width} / ${height}`, ["--w" as string]: weight }}
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
         <g transform={`translate(${lean} 0) skewX(${-SLANT})`}>
-          <g transform={outline ? undefined : "translate(4.5 4)"} stroke={shadow} strokeWidth={weight + (outline ?? 1)}>
+          <g className="st-offset" transform={outline ? undefined : "translate(4.5 4)"} stroke={shadow} strokeWidth={weight + (outline ?? 1)}>
             {paths("st-shadow")}
           </g>
           {fringe ? (

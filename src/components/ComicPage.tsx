@@ -28,13 +28,15 @@ const useAspect = () => {
   return aspect;
 };
 
-/** The section's scroll length, in screens (including the pinned one). */
-const SCREENS = 4.5;
+/** Seconds of the script played per screen of scroll. */
+const PER_SCREEN = 6;
+/** How closely the camera follows the scroll, so a wheel's steps run together. */
+const FOLLOW = 6;
 
 /**
  * The works as one comic page shot by a camera, the way the MV films its
  * manga pages: the camera reads it in manga order, holding on a panel, then
- * snapping to the next in a new direction, sometimes punching in; the last
+ * gliding to the next in a new direction, sometimes pushing in; the last
  * beat is the final row lying tilted on a desk.
  */
 export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
@@ -72,8 +74,7 @@ export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
       return { id: work.id, takes: (work.sequence ?? [work.panel, ...(work.variants ?? [])]).length, mine, reframe: mine.find((i) => stops[i].reframe) };
     }).filter((work) => work.takes > 1 && work.mine.length);
 
-    // Scroll length: the whole script over SCREENS screens.
-    const size = () => { section.style.height = `${SCREENS * window.innerHeight}px`; };
+    const size = () => { section.style.height = `${(total / PER_SCREEN + 1) * window.innerHeight}px`; };
     size();
     ScrollTrigger.addEventListener("refreshInit", size);
 
@@ -95,23 +96,25 @@ export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
     t = trigger.progress * total;
     el.style.visibility = trigger.isActive || trigger.progress > 0 ? "visible" : "hidden";
 
+    let tau = t;
     let lastStop = -2;
     let titlePlayed = false;
     let takesNow: Record<string, number> = {};
-    const tick = (time: number) => {
-      if (el.style.visibility === "hidden") return;
+    const tick = (time: number, delta: number) => {
+      if (el.style.visibility === "hidden") { tau = t; return; }
       const reduced = isReduced();
-      // Lenis has already smoothed the scroll. Render every display frame so
-      // the camera follows it continuously instead of stepping at 12 fps.
-      const tau = t;
+      // The camera has some weight: it trails the scroll. A jump (the menu, a
+      // reload) is not travelled.
+      if (reduced || Math.abs(t - tau) > 6) tau = t;
+      else tau += (t - tau) * (1 - Math.exp(-Math.min(0.1, delta / 1000) * FOLLOW));
       const seg: Segment = segmentAt(segments, tau + 1e-7);
       const pose = poseAt(stops, segments, tau, reduced ? 1 : undefined);
 
       // Entry: white (the profile has closed to white), then the page dissolves up.
-      const e = Math.min(1, t / (ENTRY.white + ENTRY.cream + ENTRY.dissolve));
-      const into = Math.max(0, (t - ENTRY.white - ENTRY.cream) / ENTRY.dissolve);
-      veil.style.opacity = String(t < ENTRY.white + ENTRY.cream ? 1 : Math.max(0, 1 - into));
-      if (e >= 1 && !titlePlayed) {
+      const e = Math.min(1, tau / (ENTRY.white + ENTRY.cream + ENTRY.dissolve));
+      const into = Math.max(0, (tau - ENTRY.white - ENTRY.cream) / ENTRY.dissolve);
+      veil.style.opacity = String(tau < ENTRY.white + ENTRY.cream ? 1 : Math.max(0, 1 - into));
+      if (e >= 0.8 && !titlePlayed) {
         titlePlayed = true;
         setPlayTitle(true);
       }
@@ -153,8 +156,9 @@ export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
         });
       }
 
-      // Which stop the camera has reached (lettering pops in once it lands), and each panel's take.
-      const at = seg.type === "hold" ? seg.stop : seg.stop - 1;
+      // Which stop the camera has reached (lettering comes up as it settles), and each panel's take.
+      const arriving = seg.type === "move" && (tau - seg.start) / (seg.end - seg.start) > 0.62;
+      const at = seg.type === "hold" || arriving ? seg.stop : seg.stop - 1;
       if (at !== lastStop) {
         lastStop = at;
         setReached(at);

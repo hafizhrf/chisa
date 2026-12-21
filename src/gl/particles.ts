@@ -52,6 +52,7 @@ const fragment = /* glsl */ `
   uniform float uOpacity;
   uniform float uLight1;
   uniform float uBlur;
+  uniform float uSketch;
   varying vec2 vUv;
   varying vec3 vColor;
   varying float vLit;
@@ -70,6 +71,12 @@ const fragment = /* glsl */ `
     if (a < 0.01) discard;
     vec3 col = vColor * (vFlip < 0.0 ? 0.88 : 1.0);
     col += vec3(1.0, 0.95, 0.85) * vLit * uLight1 * 0.6;
+    // In pencil a petal is its outline and one vein.
+    if (uSketch > 0.5) {
+      float edge = 1.0 - smoothstep(0.55, 0.98, a * smoothstep(0.5, 0.34, length(vUv - 0.5)));
+      float vein = smoothstep(0.035, 0.015, abs(vUv.x - 0.5)) * step(0.3, vUv.y) * step(vUv.y, 0.8) * 0.6;
+      col = mix(vec3(1.0), vec3(0.17, 0.16, 0.19), max(edge, vein));
+    }
     float outA = a * uOpacity * 0.9;
     gl_FragColor = vec4(col * outA, outA);
   }
@@ -130,6 +137,7 @@ export const createParticles = (count: number) => {
       uNearSize: { value: 0 },
       uZoom: { value: 1 },
       uBlur: { value: 0 },
+      uSketch: { value: 0 },
       uOpacity: { value: 1 },
       uLight: { value: new THREE.Vector2() },
       uLightRadius: { value: 500 },

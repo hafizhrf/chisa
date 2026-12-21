@@ -8,9 +8,11 @@ import { FluidBars } from "../components/FluidBars";
 import { KineticText } from "../components/KineticText";
 import { LiquidEdge } from "../components/LiquidEdge";
 import { SectionTitle } from "../components/SectionTitle";
+import { SketchWord } from "../components/SketchWord";
 import { StrokeText } from "../components/StrokeText";
 import { Stage, view } from "../gl/Stage";
 import { isReduced, onMotionChange } from "../lib/motion";
+import { useTheme } from "../lib/theme";
 
 const useReducedMotion = () => {
   const [reduced, setReduced] = useState(isReduced);
@@ -129,7 +131,7 @@ export function About() {
 /** The works as one comic page the camera reads (see ComicPage). */
 export function Works({ onOpen }: { onOpen: (work: Work) => void }) {
   return (
-    <section id="works" className="works" aria-label={SECTIONS[2].label}>
+    <section id="works" className="works" aria-label={SECTIONS[3].label}>
       <div className="works__sticky">
         <ComicPage onOpen={onOpen} />
       </div>
@@ -138,14 +140,15 @@ export function Works({ onOpen }: { onOpen: (work: Work) => void }) {
 }
 
 export function Skills() {
+  const sketch = useTheme() === "sketch";
   const row = [...content.arsenal, ...content.arsenal];
   return (
-    <section id="arsenal" className="skills" aria-label={SECTIONS[3].label}>
+    <section id="arsenal" className="skills" aria-label={SECTIONS[4].label}>
       <SectionTitle label="Skills and tools" jp="スキル" />
       <ul className="skills__list">
         {content.skills.map((skill, i) => (
           <li key={skill.word} className={`skills__row ${i % 2 ? "skills__row--right" : ""}`}>
-            <KineticText text={skill.word} variant={skill.variant} className="skills__word" />
+            {sketch ? <SketchWord text={skill.word} className="skills__word" /> : <KineticText text={skill.word} variant={skill.variant} className="skills__word" />}
             <span className="skills__caption">
               <span lang="ja">{skill.jp}</span>
               <span>{skill.note}</span>
@@ -170,12 +173,12 @@ export function Contact() {
   const [play, setPlay] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    // Once the white bars have parted on the dusk room.
+    // Once the white bars have parted on the dusk room, or the board above it has turned over.
     const trigger = ScrollTrigger.create({
       trigger: ref.current,
-      start: "top -42%",
+      start: () => document.querySelector(".doodle--animated") ? "top -74%" : "top -42%",
       onEnter: () => setPlay(true),
-      // Scrolling back, the white closes over the room again: the panels go with it.
+      // Scrolling back, the room is covered again: the panels go with it.
       onLeaveBack: () => setPlay(false),
     });
     return () => trigger.kill();
@@ -200,7 +203,7 @@ export function Contact() {
     return () => gsap.ticker.remove(tick);
   }, []);
   return (
-    <section ref={ref} id="contact" className="contact" aria-label={SECTIONS[5].label}>
+    <section ref={ref} id="contact" className="contact" aria-label={SECTIONS[6].label}>
       <div className="contact__stage">
         {/* The white of the pages above carries on as closed bars; they part on the dusk room. */}
         <FluidBars className="fluid--contact" />

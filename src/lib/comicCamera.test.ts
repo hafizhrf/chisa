@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import page from "../comicPage.json";
 import { bbox, slantDeg, type Layout } from "./comicLayout";
-import { DRIFT, PUNCH, buildScript, deriveStops, poseAt, takeIndex, type StopDef } from "./comicCamera";
+import { DRIFT, PUNCH, PUSH_IN, buildScript, deriveStops, poseAt, takeIndex, type StopDef } from "./comicCamera";
 
 const land = page.landscape as unknown as Layout;
 const port = page.portrait as unknown as Layout;
@@ -52,9 +52,8 @@ describe("comic camera", () => {
     expect(frac).toBeLessThan(0.6);
   });
 
-  it("is continuous across segment boundaries, except the reframe cut", () => {
+  it("is continuous across segment boundaries", () => {
     for (const s of segments) {
-      if (stops[s.stop].reframe) continue;
       if (s.start === 0) continue;
       const a = poseAt(stops, segments, s.start - 1e-4);
       const b = poseAt(stops, segments, s.start + 1e-4);
@@ -73,8 +72,15 @@ describe("comic camera", () => {
 
   it("punches in to 1.28 and reframes out to 0.75", () => {
     const hold = segments.find((s) => s.type === "hold" && s.stop === 1)!;
-    expect(stops[1].span / poseAt(stops, segments, hold.start + 0.6).span).toBeCloseTo(PUNCH, 1);
+    expect(stops[1].span / poseAt(stops, segments, hold.start + PUSH_IN).span).toBeCloseTo(PUNCH, 1);
     expect(stops[2].span / stops[3].span).toBeCloseTo(0.75, 2);
+  });
+
+  it("never lurches: each step along the way is a small part of the frame", () => {
+    for (let t = 0; t < total; t += 0.05) {
+      const a = poseAt(stops, segments, t), b = poseAt(stops, segments, t + 0.05);
+      expect(Math.hypot(b.cx - a.cx, b.cy - a.cy) / a.span).toBeLessThan(0.09);
+    }
   });
 
   it("tilts the page onto the desk at the last stop", () => {

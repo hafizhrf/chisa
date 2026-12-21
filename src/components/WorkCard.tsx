@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import type { Letter, Work } from "../content";
+import { art, useTheme } from "../lib/theme";
 import { Bubble } from "./Bubble";
+import { DrawnImage } from "./DrawnImage";
 
 interface Props {
   work: Work;
@@ -40,28 +42,32 @@ export function WorkCard({ work, onOpen, style, take = 0, revealed = true, portr
   const current = sequence[Math.min(take, sequence.length - 1)];
   const letters = (portrait ? work.letters?.port : work.letters?.land) ?? [];
   const tag = portrait ? "-p" : "";
+  const theme = useTheme();
 
   return (
     <article className={`comic__panel board ${revealed ? "is-in" : ""}`} data-panel={work.id} style={style}>
       <button type="button" className="board__hit" onClick={() => onOpen(work)} aria-label={`Open ${work.title}`} />
       <div className="board__frame">
         {/* Greyscale until the camera reaches the panel, in the take the panel opens on;
-            then colour flows in over that same picture. */}
-        <img
+            then colour flows in over that same picture. In pencil, the outlines wait for their hatching instead. */}
+        {theme === "sketch" ? null : <DrawnImage
           className="board__gray"
           src={`${work.panel}${tag}-g-800.webp`}
           loading="lazy"
           decoding="async"
           alt=""
           aria-hidden="true"
-        />
+        />}
         <div className="board__color">
         {shots.map((base, i) => (
-          <img
+          <DrawnImage
             key={base}
+            cover=".comic__veil"
+            seconds={i ? 1.3 : 2}
+            upTo={revealed ? 1 : 0.5}
             className={`board__img ${base === current ? "is-shown" : ""}`}
-            src={`${base}${tag}-800.webp`}
-            srcSet={`${base}${tag}-800.webp 800w, ${base}${tag}-1600.webp 1600w`}
+            src={art(`${base}${tag}-800.webp`, theme)}
+            srcSet={[800, 1600].map((w) => `${art(`${base}${tag}-${w}.webp`, theme)} ${w}w`).join(", ")}
             sizes="(max-width: 700px) 150vw, 60vw"
             loading="lazy"
             decoding="async"

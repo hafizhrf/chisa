@@ -2,9 +2,9 @@ import { bbox, type Layout } from "./comicLayout";
 
 /**
  * The camera over the comic page, the way the MV shoots it: it holds on a
- * panel (drifting slightly), then moves to the next one in a new direction,
- * settles, and sometimes punches in. The section is a script in virtual
- * seconds; the smoothed scroll gives the camera its time directly.
+ * panel (drifting slightly), then glides to the next one in a new direction,
+ * easing off at both ends, and sometimes pushes in. The section is a script in
+ * virtual seconds, played by the smoothed scroll.
  */
 
 export interface StopDef {
@@ -44,18 +44,21 @@ export interface Pose {
   rotZ: number;
 }
 
-export const ENTRY = { white: 0.7, cream: 0.17, dissolve: 0.4 };
+export const ENTRY = { white: 0.7, cream: 0.17, dissolve: 0.9 };
 export const ENTRY_LEN = ENTRY.white + ENTRY.cream + ENTRY.dissolve;
-export const SNAP = 0.3;
-export const SETTLE = 0.4;
+/** From one panel to the next, and for pulling back within one. */
+export const MOVE = 1.7;
+export const REFRAME = 1.1;
 export const PUNCH = 1.28;
+export const PUSH_IN = 1.1;
+/** How far the camera backs off halfway through a long move. */
+const ARC = 0.12;
 export const DRIFT = 0.01; // of the span, per second
 export const DESK = { rotX: 10, rotZ: -4, drift: 0.005, spin: 0.1 };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const power3InOut = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-const power3Out = (u: number) => 1 - Math.pow(1 - u, 3);
-const power2Out = (u: number) => 1 - (1 - u) * (1 - u);
+/** Starts and stops without a jolt: no speed or acceleration at either end. */
+const glide = (u: number) => u * u * u * (u * (u * 6 - 15) + 10);
 
 /** Camera centre and span for every stop, fitted to the viewport's aspect (w/h). */
 export const deriveStops = (layout: Layout, defs: StopDef[], aspect: number, punch = PUNCH): Stop[] =>
@@ -87,8 +90,7 @@ export const buildScript = (stops: Stop[]): { segments: Segment[]; total: number
   let t = ENTRY_LEN;
   stops.forEach((stop, i) => {
     if (i > 0) {
-      // A reframe is a hard cut: no move.
-      const len = stop.reframe ? 0.0001 : SNAP + SETTLE;
+      const len = stop.reframe ? REFRAME : MOVE;
       segments.push({ type: "move", start: t, end: t + len, stop: i });
       t += len;
     }
@@ -108,7 +110,7 @@ export const poseAt = (stops: Stop[], segments: Segment[], tau: number, punch = 
   const seg = segmentAt(segments, Math.max(0, tau));
   const at = (i: number): Pose => ({ cx: stops[i].cx, cy: stops[i].cy, span: stops[i].span, rotX: 0, rotZ: 0 });
   const holdOf = (i: number) => segments.find((s) => s.type === "hold" && s.stop === i)!;
-  // Where stop i has drifted to, `dt` seconds into its hold (the punch comes in over the first 0.5 s).
+  // Where stop i has drifted to, `dt` seconds into its hold (a push-in comes over its first second or so).
   const held = (i: number, dt: number): Pose => {
     const stop = stops[i];
     const p = at(i);
@@ -122,7 +124,7 @@ export const poseAt = (stops: Stop[], segments: Segment[], tau: number, punch = 
     const rad = (stop.dir * Math.PI) / 180;
     p.cx += Math.cos(rad) * stop.span * DRIFT * dt;
     p.cy += Math.sin(rad) * stop.span * DRIFT * dt;
-    if (stop.punch) p.span /= 1 + (punch - 1) * power3Out(clamp01(dt / 0.5));
+    if (stop.punch) p.span /= 1 + (punch - 1) * glide(clamp01(dt / PUSH_IN));
     return p;
   };
   if (seg.type === "entry") return at(0);
@@ -131,11 +133,12 @@ export const poseAt = (stops: Stop[], segments: Segment[], tau: number, punch = 
   const prevHold = holdOf(seg.stop - 1);
   const from = held(seg.stop - 1, prevHold.end - prevHold.start);
   const to = held(seg.stop, 0);
-  const u = clamp01((tau - seg.start) / (seg.end - seg.start));
-  const snapPart = SNAP / (SNAP + SETTLE);
-  const e = u < snapPart ? 0.93 * power3InOut(u / snapPart) : 0.93 + 0.07 * power2Out((u - snapPart) / (1 - snapPart));
+  const e = glide(clamp01((tau - seg.start) / (seg.end - seg.start)));
   const lerp = (a: number, b: number) => a + (b - a) * e;
-  return { cx: lerp(from.cx, to.cx), cy: lerp(from.cy, to.cy), span: lerp(from.span, to.span), rotX: lerp(from.rotX, to.rotX), rotZ: lerp(from.rotZ, to.rotZ) };
+  // Back off a little on the way over, more the further it has to go.
+  const far = clamp01(Math.hypot(to.cx - from.cx, to.cy - from.cy) / Math.max(from.span, to.span));
+  const span = Math.exp(lerp(Math.log(from.span), Math.log(to.span))) * (1 + ARC * far * Math.sin(Math.PI * e) ** 2);
+  return { cx: lerp(from.cx, to.cx), cy: lerp(from.cy, to.cy), span, rotX: lerp(from.rotX, to.rotX), rotZ: lerp(from.rotZ, to.rotZ) };
 };
 
 /** Which of n takes shows, given progress through the panel's hold. */

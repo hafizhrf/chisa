@@ -1,6 +1,8 @@
 import * as THREE from "three";
+import { covered, drawing, loadOrder } from "../lib/drawing";
 import { flare } from "../lib/flare";
 import { pointer } from "../lib/pointer";
+import { art, getTheme, type Theme } from "../lib/theme";
 import { createParticles } from "./particles";
 import { createSpriteMaterial, type SpriteMaterial } from "./spriteMaterial";
 
@@ -109,7 +111,6 @@ interface Layer {
   key: string;
   info: SpriteInfo;
   kind: Kind;
-  image: HTMLImageElement;
   seed: number;
   /** Centre in world units, y up. */
   home: { x: number; y: number };
@@ -128,6 +129,9 @@ interface Item {
   opacity: number;
   /** -1 while a loose page shows its back. */
   flip: number;
+  /** How much of it has been drawn (1 = finished), and in what order the pencil goes. */
+  drawn?: number;
+  order?: HTMLImageElement;
 }
 
 interface Frame {
@@ -137,6 +141,8 @@ interface Frame {
   dusk: number;
   time: number;
   reduced: boolean;
+  /** The pencil theme: no colour in the light, and the lines redrawn on eights. */
+  sketch: boolean;
   ca: number;
   items: Item[];
 }
@@ -171,50 +177,138 @@ const loadImage = (src: string) =>
     image.src = src;
   });
 
-/** Loads the art and computes where every layer sits each frame. Knows nothing about drawing. */
-class SceneModel {
+/** One theme's version of every picture. Both have the same sizes and cut-outs. */
+interface ArtSet {
   scene?: HTMLImageElement;
   contactSky?: HTMLImageElement;
   contactSubject?: HTMLImageElement;
   desk?: HTMLImageElement;
   deskSleep?: HTMLImageElement;
+  sprites: Map<string, HTMLImageElement>;
+}
+
+/** What a layer is a picture of: the plate changes for the Contact shot, and both takes of the desk are drawn as one. */
+const pictureOf = (key: string, contact: boolean) =>
+  key === "plate:scene" ? (contact ? "/bg/contact-sky.webp" : "/bg/scene.webp")
+    : key.startsWith("plate:desk") ? "/bg/desk-topdown.webp"
+    : `/sprites/${key === "contact-subject" ? "contact-character-rail" : key}.webp`;
+
+/** Loads the art and computes where every layer sits each frame. Knows nothing about drawing. */
+class SceneModel {
+  theme: Theme = getTheme();
+  private set: ArtSet = { sprites: new Map() };
+  private sets = new Map<Theme, Promise<ArtSet>>();
+  private manifest = fetch("/sprites/manifest.json").then((r) => r.json() as Promise<{ sprites: SpriteInfo[] }>);
   layers: Layer[] = [];
   time = 0;
   half = { w: 1, h: 1 };
   reduced = false;
   readonly ready: Promise<void>;
+  private orders = new Map<string, HTMLImageElement>();
+  /** Seconds of drawing done per picture; below zero it is still waiting its turn. */
+  private clocks = new Map<string, number>();
 
   constructor() {
-    this.ready = this.load();
+    this.ready = this.start();
   }
 
-  private async load() {
-    const big = Math.max(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio, 2) > 1900;
-    const plate = (name: string) => `/bg/${name}-${big ? 2738 : 1600}.webp`;
-    const [manifest, scene] = await Promise.all([
-      fetch("/sprites/manifest.json").then((r) => r.json() as Promise<{ sprites: SpriteInfo[] }>),
-      loadImage(plate("scene")),
+  /** The stroke orders are only needed once there is something to draw. */
+  private loadOrders() {
+    const keep = (src: string) => loadOrder(src).then((image) => { this.orders.set(src, image); }).catch(() => undefined);
+    return Promise.all([
+      ...["/bg/scene.webp", "/bg/contact-sky.webp", "/bg/desk-topdown.webp", "/sprites/contact-character-rail.webp"].map(keep),
+      this.manifest.then(({ sprites }) => Promise.all(sprites.map((info) => keep(pictureOf(info.name, false))))),
     ]);
-    const images = await Promise.all(manifest.sprites.map((info) => loadImage(`/${info.src}`)));
-    this.layers = manifest.sprites.map((info, index) => {
-      const kind = kindOf(info);
-      return {
-        key: info.name,
-        info,
-        kind,
-        image: images[index],
-        seed: index * 1.618,
-        home: { x: info.x + info.w / 2 - FRAME.w / 2, y: -(info.y + info.h / 2 - FRAME.h / 2) },
-      };
-    });
-    this.scene = scene;
-    [this.contactSky, this.contactSubject] = await Promise.all([
-      loadImage(plate("contact-sky")),
-      loadImage("/sprites/contact-character-rail.png"),
+  }
+
+  private load(theme: Theme) {
+    const set: ArtSet = { sprites: new Map() };
+    const big = Math.max(window.innerWidth, window.innerHeight) * Math.min(window.devicePixelRatio, 2) > 1900;
+    const keep = (key: Exclude<keyof ArtSet, "sprites">, src: string) => loadImage(art(src, theme)).then((image) => { set[key] = image; });
+    const plate = (name: string) => `/bg/${name}-${big ? 2738 : 1600}.webp`;
+    const room = Promise.all([
+      keep("scene", plate("scene")),
+      keep("contactSky", plate("contact-sky")),
+      keep("contactSubject", "/sprites/contact-character-rail.png"),
+      this.manifest.then(({ sprites }) => Promise.all(sprites.map(async (info) => { set.sprites.set(info.name, await loadImage(art(`/${info.src}`, theme))); }))),
+      theme === "sketch" ? this.loadOrders() : undefined,
     ]);
     // The desk plate isn't needed until the second section.
-    loadImage(plate("desk-topdown")).then((image) => { this.desk = image; }).catch(() => undefined);
-    loadImage(plate("desk-sleep")).then((image) => { this.deskSleep = image; }).catch(() => undefined);
+    const desk = room.then(() => Promise.allSettled([keep("desk", plate("desk-topdown")), keep("deskSleep", plate("desk-sleep"))]));
+    return { set, room, all: desk.then(() => set) };
+  }
+
+  private async start() {
+    const loading = this.load(this.theme);
+    this.sets.set(this.theme, loading.all);
+    const [{ sprites }] = await Promise.all([this.manifest, loading.room]);
+    this.set = loading.set;
+    this.layers = sprites.map((info, index) => ({
+      key: info.name,
+      info,
+      kind: kindOf(info),
+      seed: index * 1.618,
+      home: { x: info.x + info.w / 2 - FRAME.w / 2, y: -(info.y + info.h / 2 - FRAME.h / 2) },
+    }));
+  }
+
+  /** Fetch a theme's pictures ahead of showing them. */
+  loadTheme(theme: Theme): Promise<ArtSet> {
+    let set = this.sets.get(theme);
+    if (!set) {
+      set = this.load(theme).all;
+      this.sets.set(theme, set);
+      // A failed download can be tried again.
+      set.catch(() => this.sets.delete(theme));
+    }
+    return set;
+  }
+
+  async setTheme(theme: Theme) {
+    this.theme = theme;
+    const set = await this.loadTheme(theme);
+    if (this.theme !== theme || this.set === set) return;
+    this.set = set;
+    // Everything in view is drawn again in its new finish.
+    this.clocks.clear();
+    this.restarted = true;
+  }
+  private restarted = false;
+
+  /**
+   * How far each layer has been drawn. In the sketch theme one starts over
+   * whenever it has been off the stage; in colour only a theme change does that.
+   */
+  private draw(items: Item[], dt: number, contact: boolean) {
+    const sketch = this.theme === "sketch";
+    const hold = !drawing.open;
+    items.forEach((item, index) => {
+      const picture = pictureOf(item.key, contact);
+      if (this.reduced) { this.clocks.set(picture, Infinity); return; }
+      // The plate is the first thing on the sheet, then whatever hangs in front of it.
+      const wait = item.kind === "plate" ? 0 : item.kind === "prop" || item.kind === "ribbon" ? 0.25 + (index % 7) * 0.09 : 0.15;
+      const takes = item.kind === "plate" || item.kind === "character" ? 2.4 : 1.5;
+      let clock = this.clocks.get(picture) ?? (sketch || this.restarted ? -wait : Infinity);
+      // The closed-eyes desk lies over the open one and follows it.
+      if (item.key !== "plate:desk-sleep") {
+        if (item.opacity <= 0.001) clock = sketch ? -wait : Infinity;
+        else if (clock < takes && !hold) {
+          const behind = clock <= 0 && (item.key === "plate:desk" ? covered(".about__cut-white") : contact && this.shut());
+          if (!behind) clock += dt;
+        }
+        this.clocks.set(picture, clock);
+      }
+      if (clock >= takes) return;
+      item.drawn = Math.max(0, clock / takes);
+      item.order = this.orders.get(picture);
+    });
+    this.restarted = false;
+  }
+
+  /** Contact opens behind white bars; nothing is drawn until they part. */
+  private shut() {
+    const bar = document.querySelector<HTMLElement>(".fluid--contact")?.style.getPropertyValue("--bar");
+    return parseFloat(bar || "0.5") > 0.42;
   }
 
   resize(w: number, h: number) {
@@ -254,8 +348,10 @@ class SceneModel {
     });
 
     const items: Item[] = [];
-    const contact = view.contactShot > 0.5 && this.contactSky && this.contactSubject;
-    if (this.scene) {
+    const { scene, contactSky, contactSubject, desk, deskSleep, sprites } = this.set;
+    const sketch = this.theme === "sketch";
+    const contact = view.contactShot > 0.5 && contactSky && contactSubject;
+    if (scene) {
       const depth = contact ? 0.04 : 0.12;
       const p = place(0, 0, depth);
       if (contact) {
@@ -264,7 +360,7 @@ class SceneModel {
         p.y -= (zoom - 1) * 55;
       }
       // A touch larger than the frame so parallax never shows an edge.
-      items.push({ key: "plate:scene", kind: "plate", image: contact ? this.contactSky! : this.scene, x: p.x, y: p.y, sx: FRAME.w * zd(depth) * (contact ? 1.1 : 1.04), sy: FRAME.h * zd(depth) * (contact ? 1.1 : 1.04), rot: 0, opacity: view.scene, flip: 1 });
+      items.push({ key: "plate:scene", kind: "plate", image: contact ? contactSky : scene, x: p.x, y: p.y, sx: FRAME.w * zd(depth) * (contact ? 1.1 : 1.04), sy: FRAME.h * zd(depth) * (contact ? 1.1 : 1.04), rot: 0, opacity: view.scene, flip: 1 });
     }
     if (contact) {
       const p = place(0, 0, 0.45);
@@ -272,10 +368,10 @@ class SceneModel {
       // Anchor the close-up around her hands on the rail, rather than the frame centre.
       p.x *= push;
       p.y = p.y * push + 250 * (push - 1);
-      items.push({ key: "contact-subject", kind: "character", image: this.contactSubject!, x: p.x, y: p.y, sx: FRAME.w * zd(0.45) * push, sy: FRAME.h * zd(0.45) * push, rot: 0, opacity: Math.min(view.character, view.scene), flip: 1 });
+      items.push({ key: "contact-subject", kind: "character", image: contactSubject, x: p.x, y: p.y, sx: FRAME.w * zd(0.45) * push, sy: FRAME.h * zd(0.45) * push, rot: 0, opacity: Math.min(view.character, view.scene), flip: 1 });
     }
-    if (this.desk) {
-      const aspect = this.desk.naturalWidth / this.desk.naturalHeight;
+    if (desk) {
+      const aspect = desk.naturalWidth / desk.naturalHeight;
       const shotHalf = hh * (1 - view.deskBottom * view.deskReading);
       const shotCenter = hh - shotHalf;
       const ph = Math.max((hw * 2) / aspect, shotHalf * 2) * view.deskZoom * (1 + Math.abs(view.deskRotate) * 1.5);
@@ -286,10 +382,10 @@ class SceneModel {
       const slackX = Math.max(0, pw / 2 - hw), slackY = Math.max(0, ph / 2 - shotHalf);
       dx = Math.max(-slackX, Math.min(slackX, dx));
       dy = shotCenter + Math.max(-slackY, Math.min(slackY, dy));
-      const deskItem: Item = { key: "plate:desk", kind: "plate", image: this.desk, x: dx + view.deskShiftX * hw * 2 - pointer.x * 20 * para, y: dy + pointer.y * 14 * para, sx: pw, sy: ph, rot: reduced ? 0 : view.deskRotate, opacity: view.desk, flip: 1 };
+      const deskItem: Item = { key: "plate:desk", kind: "plate", image: desk, x: dx + view.deskShiftX * hw * 2 - pointer.x * 20 * para, y: dy + pointer.y * 14 * para, sx: pw, sy: ph, rot: reduced ? 0 : view.deskRotate, opacity: view.desk, flip: 1 };
       items.push(deskItem);
       // The same shot with her eyes closed, registered to it, faded in on top.
-      if (this.deskSleep) items.push({ ...deskItem, key: "plate:desk-sleep", image: this.deskSleep, opacity: view.desk * view.deskSleep });
+      if (deskSleep) items.push({ ...deskItem, key: "plate:desk-sleep", image: deskSleep, opacity: view.desk * view.deskSleep });
     }
 
     for (const layer of this.layers) {
@@ -346,8 +442,10 @@ class SceneModel {
         opacity = view.props;
         if (kind === "ribbon") y += Math.sin(t * 1.1 + seed) * 6 * floatAmt;
       }
-      items.push({ key: layer.key, kind, image: layer.image, x, y, sx, sy, rot, opacity, flip });
+      items.push({ key: layer.key, kind, image: sprites.get(layer.key)!, x, y, sx, sy, rot, opacity, flip });
     }
+
+    this.draw(items, dt, !!contact);
 
     // Light: the flare's screen position in world units.
     const light = {
@@ -356,7 +454,7 @@ class SceneModel {
       radius: Math.min(hw, hh) * 0.95,
       strength: flare.intensity * (flare.sweeping ? 0.4 + flare.sweepFade * 0.9 : 1),
     };
-    return { cam, half: this.half, light, dusk: view.dusk, time: t, reduced, ca: reduced ? 0 : view.ca, items };
+    return { cam, half: this.half, light, dusk: sketch ? 0 : view.dusk, time: t, reduced, sketch, ca: reduced || sketch ? 0 : view.ca, items };
   }
 }
 
@@ -384,6 +482,7 @@ class GLBackend implements Backend {
     // Throws when the browser can't give us a WebGL context; the Stage falls back.
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x000000, 0);
+    this.blank.needsUpdate = true;
     this.particles.forEach(({ mesh, depth }) => {
       mesh.renderOrder = depth === "front" ? 1000 : 0.5;
       this.scene.add(mesh);
@@ -407,6 +506,18 @@ class GLBackend implements Backend {
     this.renderer.setSize(w, h, false);
     this.petalRenderer.setPixelRatio(Math.min(window.devicePixelRatio, w < 768 ? 1.5 : 1.75));
     this.petalRenderer.setSize(w, h, false);
+  }
+
+  private orders = new Map<HTMLImageElement, THREE.Texture>();
+  private blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  private orderTexture(image: HTMLImageElement) {
+    let texture = this.orders.get(image);
+    if (!texture) {
+      texture = new THREE.Texture(image);
+      texture.needsUpdate = true;
+      this.orders.set(image, texture);
+    }
+    return texture;
   }
 
   private meshFor(item: Item, order: number) {
@@ -450,7 +561,10 @@ class GLBackend implements Backend {
     this.camera.updateMatrixWorld();
 
     this.meshes.forEach(({ mesh }) => { mesh.visible = false; });
+    const redraw = frame.sketch && !frame.reduced ? Math.floor(frame.time * 8) % 64 : 0;
     frame.items.forEach((item, index) => {
+      // Once a layer has its texture, a hidden one keeps the old picture until it shows.
+      if (item.opacity <= 0.001 && this.meshes.has(item.key)) return;
       const { mesh, material } = this.meshFor(item, index);
       mesh.visible = item.opacity > 0.001;
       if (!mesh.visible) return;
@@ -470,6 +584,10 @@ class GLBackend implements Backend {
       u.uLightRadius.value = light.radius;
       u.uLight1.value = light.strength * (item.kind === "character" ? view.charLight : 1);
       u.uGradeMix.value = frame.dusk;
+      u.uSketch.value = frame.sketch ? 1 : 0;
+      u.uRedraw.value = redraw;
+      u.uDrawn.value = item.drawn ?? 1;
+      if (item.drawn !== undefined) u.uOrder.value = item.order ? this.orderTexture(item.order) : this.blank;
     });
 
     const mobilePetals = window.innerWidth < 768;
@@ -494,6 +612,7 @@ class GLBackend implements Backend {
       pm.uniforms.uLightRadius.value = light.radius;
       pm.uniforms.uLight1.value = light.strength;
       pm.uniforms.uOpacity.value = petals * (back ? 0.7 : 1);
+      pm.uniforms.uSketch.value = frame.sketch ? 1 : 0;
       mesh.visible = back && !frame.reduced && petals > 0.001;
     });
 
@@ -559,13 +678,16 @@ class CanvasBackend implements Backend {
       ctx.translate(item.x, item.y);
       ctx.rotate(item.rot);
       ctx.scale(item.sx, -item.sy);
-      ctx.globalAlpha = item.opacity;
+      // No shader to follow the pencil with: let the picture fade in over the same time.
+      ctx.globalAlpha = item.opacity * (item.drawn ?? 1);
       ctx.filter = item.key === "contact-subject" && !frame.reduced ? `blur(${view.contactBlur * dpr}px)` : "none";
       ctx.drawImage(item.image, -0.5, -0.5, 1, 1);
       ctx.filter = "none";
     }
     ctx.globalAlpha = 1;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Light and dusk are colour; a pencil drawing has neither.
+    if (frame.sketch) return;
     // `source-atop` paints only where something was drawn: the light lands on the art, not the empty page.
     ctx.globalCompositeOperation = "source-atop";
     const lx = w / 2 + (light.x - cam.x) * unit;
@@ -590,7 +712,7 @@ class CanvasBackend implements Backend {
 }
 
 /** Probe on a throwaway canvas, so a browser without WebGL goes straight to the 2D path. */
-const webglAvailable = () => {
+export const webglAvailable = () => {
   try {
     const probe = document.createElement("canvas");
     const gl = probe.getContext("webgl2") ?? probe.getContext("webgl");
@@ -634,6 +756,16 @@ export class Stage {
 
   setReduced(reduced: boolean) {
     this.model.reduced = reduced;
+  }
+
+  loadTheme(theme: Theme): Promise<unknown> {
+    return this.model.loadTheme(theme);
+  }
+
+  /** Switch pictures. Preload them with `loadTheme` and the next frame drawn has them all. */
+  async setTheme(theme: Theme) {
+    await this.model.setTheme(theme);
+    this.idle = false;
   }
 
   resize = () => {

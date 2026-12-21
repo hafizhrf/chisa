@@ -2,6 +2,8 @@ import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
 import { view } from "../gl/Stage";
 import { isReduced, onMotionChange } from "../lib/motion";
+import { drawing } from "../lib/drawing";
+import { art } from "../lib/theme";
 import { FluidBars } from "./FluidBars";
 
 interface Props {
@@ -38,6 +40,7 @@ export function Intro({ ready, onReveal, onDone }: Props) {
       if (finished) return;
       finished = true;
       timeline?.kill();
+      drawing.open = true;
       gsap.set(view, { settle: 1, lift: 0, ca: isReduced() ? 0 : 0.18 });
       onReveal();
       setGone(true);
@@ -53,7 +56,7 @@ export function Intro({ ready, onReveal, onDone }: Props) {
 
     const fonts = document.fonts?.ready ?? Promise.resolve();
     // The full illustration used by the crops is separate from the clean Stage plate.
-    const plates = ["/bg/scene-still-1600.webp"].map((src) => {
+    const plates = [art("/bg/scene-still-1600.webp")].map((src) => {
       const image = new Image();
       const loaded = new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); });
       image.src = src;
@@ -82,6 +85,7 @@ export function Intro({ ready, onReveal, onDone }: Props) {
         // The montage is gone before the live room becomes visible.
         .to(bars, { "--bar": 0.42, duration: 0.3, ease: "power2.out" }, 1.67)
         .to(bars, { "--bar": 0, duration: 1.05, ease: "power3.inOut" }, 1.97)
+        .call(() => { drawing.open = true; }, undefined, 2.15)
         .to(view, { settle: 1, lift: 0, duration: 1.35, ease: "power2.out" }, 1.97)
         // The room is already sharp when the white curtains finish opening at 3.02s.
         .to(focus, { backdropFilter: "blur(0px)", duration: 0.55, ease: "power2.out" }, 2.47);
