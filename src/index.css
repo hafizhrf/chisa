@@ -34,15 +34,23 @@
 
 html { -webkit-text-size-adjust: 100%; }
 html.is-locked { overflow: hidden; }
+/* The scrollbar matches the volume control: a gold ribbon with a blossom on its end, or a pencil (html.sketch
+   below). What has been read is trailed behind it. The ends keep their shape, only the middle stretches. */
+:root {
+  --bar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='60' viewBox='0 0 14 60'%3E%3Cpath d='M3.6 1L7 4.6 10.4 1V51H3.6Z' fill='%23ebb669' stroke='%237b4c36' stroke-width='.9' stroke-linejoin='round'/%3E%3Cpath d='M8.7 4V50' stroke='%23cb8d50' stroke-width='1.6'/%3E%3Cg fill='%23fbd3e0' stroke='%23c8628a' stroke-width='.7'%3E%3Cellipse cx='7' cy='48.6' rx='2.5' ry='3.1' transform='rotate(0 7 52.4)'/%3E%3Cellipse cx='7' cy='48.6' rx='2.5' ry='3.1' transform='rotate(72 7 52.4)'/%3E%3Cellipse cx='7' cy='48.6' rx='2.5' ry='3.1' transform='rotate(144 7 52.4)'/%3E%3Cellipse cx='7' cy='48.6' rx='2.5' ry='3.1' transform='rotate(216 7 52.4)'/%3E%3Cellipse cx='7' cy='48.6' rx='2.5' ry='3.1' transform='rotate(288 7 52.4)'/%3E%3C/g%3E%3Ccircle cx='7' cy='52.4' r='1.5' fill='%23fff0ae' stroke='%23c8628a' stroke-width='.5'/%3E%3C/svg%3E");
+  --bar-trail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='48' viewBox='0 0 14 48'%3E%3Cpath d='M7 0C8.4 8 5.6 16 7 24S8.4 40 7 48' fill='none' stroke='%23cb8d50' stroke-opacity='.75' stroke-width='1.3'/%3E%3C/svg%3E");
+  --bar-color: #cb8d50;
+}
 @media (hover: hover) and (pointer: fine) {
-  html {
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(67, 51, 99, 0.4) transparent;
+  html { scrollbar-gutter: stable; }
+  ::-webkit-scrollbar { width: 14px; height: 14px; background: var(--paper); }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-track-piece:vertical:start { background: var(--bar-trail) 0 0 repeat-y; }
+  ::-webkit-scrollbar-thumb:vertical { min-height: 72px; border: 0 solid transparent; border-width: 12px 0 18px; border-image: var(--bar) 12 0 18 fill / 12px 0 18px stretch; }
+  /* Firefox only takes colours. */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--bar-color) transparent; }
   }
-  html::-webkit-scrollbar { width: 8px; }
-  html::-webkit-scrollbar-thumb { background: rgba(67, 51, 99, 0.4); border-radius: 8px; }
-  html::-webkit-scrollbar-thumb:hover { background: rgba(67, 51, 99, 0.65); }
 }
 
 body {
@@ -925,6 +933,9 @@ canvas[data-idle] { display: none !important; }
 
 /* ── Rough-sketch theme: the same page redrawn in pencil ─────────────── */
 html.sketch {
+  --bar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='60' viewBox='0 0 14 60'%3E%3Cg fill='%23fff' stroke='%232a2930' stroke-width='1' stroke-linejoin='round'%3E%3Cpath d='M3 6.5V3.4Q3 1 5.4 1H8.6Q11 1 11 3.4V6.5Z' fill='%23d9d9dd'/%3E%3Cpath d='M2.6 6.5H11.4V11H2.6Z'/%3E%3Cpath d='M2.8 8.7H11.2' stroke-width='.7'/%3E%3Cpath d='M2.8 11H11.2V45L7 58.4 2.8 45Z'/%3E%3Cpath d='M2.8 45Q4.2 43.2 5.6 45 7 46.8 8.4 45 9.8 43.2 11.2 45' fill='none' stroke-width='.8'/%3E%3Cpath d='M5.6 11V44.6M8.4 11V44.6' stroke-width='.6'/%3E%3Cpath d='M9.8 11V44' stroke='%23a9a8b0' stroke-width='1.4'/%3E%3Cpath d='M5.7 54.2L7 58.4 8.3 54.2Z' fill='%232a2930'/%3E%3C/g%3E%3C/svg%3E");
+  --bar-trail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='96' viewBox='0 0 14 96'%3E%3Cpath d='M7 0C7.7 14 6.2 27 6.9 44S7.8 74 7 96' fill='none' stroke='%232a2930' stroke-opacity='.8' stroke-width='1.2'/%3E%3Cpath d='M7.6 0C6.6 20 7.9 40 7 58S6.4 84 7.6 96' fill='none' stroke='%232a2930' stroke-opacity='.35' stroke-width='.8'/%3E%3C/svg%3E");
+  --bar-color: #55535c;
   --sky: #d9d9dd;
   --lilac: #dcdce0;
   --indigo: #2a2930;
@@ -1001,4 +1012,3 @@ html.sketch .modal__photo { background: #fff; box-shadow: 0 0 0 1.6px var(--indi
 html.sketch .modal__photo img, html.sketch .modal video { filter: grayscale(1) contrast(1.08); }
 html.sketch .modal__info { box-shadow: 0 0 0 1.6px var(--indigo); border-radius: 12px 4px 14px 5px / 5px 14px 4px 12px; }
 html.sketch .modal__line { box-shadow: none; }
-@media (hover: hover) and (pointer: fine) { html.sketch { scrollbar-color: rgba(42, 41, 48, 0.4) transparent; } }

@@ -70,7 +70,8 @@ Browsers keep a page silent until a click, so the opening first asks for one and
 The song (`art/source/bgm/lost.mp3`, cut to `public/bgm/` by the same script) streams through `src/lib/bgm.ts` and starts with
 the opening. It is on by default at 50% (`HALF` in `sfx.ts`). The volume at the top left covers the song and the other sounds,
 and is remembered, as is switching it off. `src/lib/volumeArt.ts` draws it: a ribbon and a blossom in colour, a scribble and a
-pencil in the sketch theme, both moving with the song's own spectrum.
+pencil in the sketch theme, both moving with the song's own spectrum. The scrollbar follows the same idea in plain CSS
+(`--bar` and `--bar-trail` in `src/index.css`); Firefox only takes its colours.
 
 Only the opening, the book, the comic, the board, the turned corner and the way out to Contact make a sound: pictures and
 lettering appearing do not, on purpose.
