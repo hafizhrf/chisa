@@ -14,13 +14,13 @@ const listeners = new Set<Listener>();
 
 const read = (): Theme => {
   try {
-    return window.localStorage.getItem(KEY) === "sketch" ? "sketch" : "color";
+    return window.localStorage.getItem(KEY) === "color" ? "color" : "sketch";
   } catch {
-    return "color";
+    return "sketch";
   }
 };
 
-let theme: Theme = typeof window !== "undefined" ? read() : "color";
+let theme: Theme = typeof window !== "undefined" ? read() : "sketch";
 
 const show = () => {
   if (typeof document === "undefined") return;
@@ -49,7 +49,7 @@ export const onThemeChange = (listener: Listener): (() => void) => {
   return () => { listeners.delete(listener); };
 };
 
-export const useTheme = (): Theme => useSyncExternalStore(onThemeChange, getTheme, () => "color");
+export const useTheme = (): Theme => useSyncExternalStore(onThemeChange, getTheme, () => "sketch");
 
 /** Where each twin handed out so far came from, to find the way back to colour. */
 const originals = new Map<string, string>();
