@@ -59,9 +59,15 @@ const hatcher = (angle, gap) => {
   };
 };
 
-const draw = async ({ src, gain = 1, toneGain = 1, gap = 10, sizes: fixed = null, blank = null, drawnIn = true }) => {
-  const image = sharp(path.join(pub, src));
-  const { width: W, height: H, hasAlpha } = await image.metadata();
+const draw = async ({ src, as = null, crop = null, gain = 1, toneGain = 1, gap = 10, sizes: fixed = null, blank = null, drawnIn = true }) => {
+  let image = sharp(path.join(pub, src));
+  let { width: W, height: H, hasAlpha } = await image.metadata();
+  if (crop) {
+    // A detail is enlarged first and then drawn, so its lines are as fine as any other picture's.
+    const [left, top, width, height] = crop;
+    [W, H] = [1200, Math.round((1200 * height) / width)];
+    image = sharp(await image.extract({ left, top, width, height }).resize(W, H, { kernel: "lanczos3" }).png().toBuffer());
+  }
   const raw = { raw: { width: W, height: H, channels: 1 } };
   const grey = (buffer, sigma) => sharp(buffer, raw).blur(sigma).extractChannel(0).raw().toBuffer();
   const luma = await image.clone().flatten({ background: "#ffffff" }).greyscale().extractChannel(0).raw().toBuffer();
@@ -111,7 +117,7 @@ const draw = async ({ src, gain = 1, toneGain = 1, gap = 10, sizes: fixed = null
     await fs.mkdir(path.dirname(file), { recursive: true });
     await (width && width < W ? picture.clone().resize(width) : picture.clone()).webp({ quality: 62, alphaQuality: 90, effort: 5 }).toFile(file);
   };
-  const base = src.replace(/\.\w+$/, "");
+  const base = as ?? src.replace(/\.\w+$/, "");
   const sized = base.match(/^(.*)-(\d+)$/);
   const full = paint();
   if (!sized) await save(full, base);
@@ -138,6 +144,8 @@ if (!isMainThread) {
   const jobs = [
     { src: "bg/scene-2738.webp" },
     { src: "bg/scene-still-2738.webp", drawnIn: false },
+    // The panel of the opening (src/lib/sketchOpening.ts): [left, top, width, height] of the scene.
+    { src: "bg/scene-still-2738.webp", as: "intro/face", crop: [1180, 400, 440, 560], gain: 2, gap: 13 },
     { src: "bg/desk-topdown-2738.webp" },
     // Drawn in step with the desk above it.
     { src: "bg/desk-sleep-2738.webp", drawnIn: false },
@@ -154,7 +162,7 @@ if (!isMainThread) {
     ...(await list("works", /-1600\.webp$/)).map((src) => ({ src, gap: 9, sizes: [800, 1600] })),
   ];
   const only = process.argv[2];
-  const queue = only ? jobs.filter((j) => j.src.includes(only)) : jobs;
+  const queue = only ? jobs.filter((j) => (j.as ?? j.src).includes(only)) : jobs;
   if (!only) await fs.rm(out, { recursive: true, force: true });
   await Promise.all(Array.from({ length: Math.min(6, Math.max(1, availableParallelism() - 2)) }, () => new Promise((resolve, reject) => {
     const worker = new Worker(fileURLToPath(import.meta.url));

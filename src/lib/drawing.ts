@@ -145,7 +145,7 @@ class Press {
     if (texture) this.gl.deleteTexture(texture);
   }
 
-  print(sheet: Sheet, t: number) {
+  print(sheet: Pick<Sheet, "canvas" | "picture" | "order" | "paper">, t: number) {
     const { gl, canvas } = this;
     const { width: w, height: h } = sheet.canvas;
     // Only ever grows: resizing it for each picture would be slow.
@@ -181,6 +181,17 @@ const getPress = () => {
     }
   }
   return press?.lost ? null : press;
+};
+
+/** For a drawing that keeps its own time: `draw(t)` puts the picture on `canvas` as far as the pencil has come. Null without WebGL. */
+export const tracing = (picture: HTMLImageElement, order: HTMLImageElement, canvas: HTMLCanvasElement) => {
+  const ink = getPress();
+  if (!ink) return null;
+  const sheet = { canvas, picture: ink.texture(picture), order: ink.texture(order), paper: false };
+  return {
+    draw: (t: number) => { if (!ink.lost) ink.print(sheet, t); },
+    remove: () => { ink.free(sheet.picture); ink.free(sheet.order); },
+  };
 };
 
 const release = (sheet: Sheet) => {

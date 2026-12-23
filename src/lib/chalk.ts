@@ -1,7 +1,8 @@
 /**
  * The drawing on the doodle board. Marks are kept as points (in thousandths of
  * the board's height, x from its middle), so the drawing survives a resize and
- * a change of theme, and is remembered in this browser.
+ * a change of theme. It lasts for this visit only: drawing a full board again
+ * on arrival took too long.
  */
 import { Felt } from "./felt";
 
@@ -24,24 +25,10 @@ export const wear = (left: number, far: number) => {
   return now < 0.004 ? 0 : now;
 };
 
-const KEY = "mv-portfolio:doodle";
-/** Roughly half a megabyte of drawing; past that the oldest marks go. */
+/** Drawings used to be kept here; what earlier visits left is cleared away. */
+const OLD_KEY = "mv-portfolio:doodle";
+/** How much is kept for drawing it all again; past that the oldest marks go. */
 const MOST = 60000;
-
-const TOOLS: Tool[] = ["white", "pink", "blue", "yellow", "eraser"];
-
-/** Only what this page could have written itself comes back out of storage. */
-export const parseMarks = (json: string | null): Mark[] | null => {
-  if (json === null) return null;
-  try {
-    const list: unknown = JSON.parse(json);
-    if (!Array.isArray(list)) return null;
-    return list.filter((mark): mark is Mark =>
-      TOOLS.includes(mark?.tool) && Array.isArray(mark.pts) && mark.pts.length >= 2 && mark.pts.length % 2 === 0 && mark.pts.every(Number.isFinite));
-  } catch {
-    return null;
-  }
-};
 
 /** Wiping takes far longer to repeat than drawing does, so it counts for more. */
 const weight = ({ tool, pts }: Mark) => pts.length * (tool === "eraser" ? 5 : 1);
@@ -50,13 +37,6 @@ export const trimMarks = (marks: Mark[], most = MOST): Mark[] => {
   let total = marks.reduce((sum, mark) => sum + weight(mark), 0), from = 0;
   while (total > most && from < marks.length - 1) total -= weight(marks[from++]);
   return from ? marks.slice(from) : marks;
-};
-
-export const loadMarks = () => {
-  try { return parseMarks(window.localStorage.getItem(KEY)); } catch { return null; }
-};
-const saveMarks = (marks: Mark[]) => {
-  try { window.localStorage.setItem(KEY, JSON.stringify(marks)); } catch { /* Storage can be full or blocked: the drawing still holds for this visit. */ }
 };
 
 /** A cat under the moon, already on the board. In a box where 100 is a quarter of the board's height. */
@@ -100,7 +80,24 @@ const grain = (() => {
   };
 })();
 
+/** The felt's own view of the board, at this part of its size. */
+const ECHO = 1 / 3;
+/** Drawing everything again is spread over frames: so many ms at once, and in each frame after. */
+const FIRST = 14, SLICE = 7;
+/** Pictures of the board kept for undoing. */
+const KEPT = 3;
+/** The board as it was with the first `count` marks on it. */
+interface Kept { count: number; board: HTMLCanvasElement; echo: HTMLCanvasElement }
+
 interface Speck { x: number; y: number; vx: number; vy: number; life: number; size: number; color: string }
+
+const copyOf = (from: HTMLCanvasElement) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, from.width);
+  canvas.height = Math.max(1, from.height);
+  if (from.width && from.height) canvas.getContext("2d")!.drawImage(from, 0, 0);
+  return canvas;
+};
 
 export class Chalkboard {
   marks: Mark[] = [];
@@ -110,6 +107,7 @@ export class Chalkboard {
   onWear?: (chalk: Chalk, left: number) => void;
   private left = { ...PIECES };
   private ctx: CanvasRenderingContext2D;
+  private echo: CanvasRenderingContext2D;
   private air: CanvasRenderingContext2D;
   private felt: Felt;
   private patterns = new Map<Chalk, CanvasPattern>();
@@ -117,6 +115,10 @@ export class Chalkboard {
   private live: Mark | null = null;
   private waiting: Mark[] = [];
   private reach = 0;
+  /** Drawing it all again: which mark is next, and which of its points. New marks wait their turn behind it. */
+  private redo: { mark: number; point: number } | null = null;
+  private kept: Kept[] = [];
+  private settling?: ReturnType<typeof setTimeout>;
   private w = 0;
   private h = 0;
   private dpr = 1;
@@ -125,32 +127,51 @@ export class Chalkboard {
   constructor(private canvas: HTMLCanvasElement, private dust: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d")!;
     this.air = dust.getContext("2d")!;
-    this.felt = new Felt(this.ctx);
+    this.echo = document.createElement("canvas").getContext("2d")!;
+    this.felt = new Felt(this.ctx, this.echo, ECHO);
   }
 
   get drawing() { return this.live !== null; }
+  /** What it is drawn with, for the ear. */
+  get stuff() { return this.sketch ? "pencil" as const : "chalk" as const; }
 
   resize(w: number, h: number) {
     if (w === this.w && h === this.h) return;
+    const before = this.w ? { w: this.w * this.dpr, h: this.h * this.dpr, board: copyOf(this.canvas), echo: copyOf(this.echo.canvas) } : null;
     this.w = w;
     this.h = h;
-    this.dpr = Math.min(2, window.devicePixelRatio);
+    // Chalk is rough: a phone need not fill all of its pixels, and it is a phone that feels them.
+    this.dpr = Math.min(window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2, window.devicePixelRatio);
     this.felt.fit(Math.round(Math.max(38, h * 0.075) * this.dpr), this.dpr);
-    for (const canvas of [this.canvas, this.dust]) { canvas.width = Math.round(w * this.dpr); canvas.height = Math.round(h * this.dpr); }
-    this.repaint();
+    const W = Math.round(w * this.dpr), H = Math.round(h * this.dpr);
+    for (const canvas of [this.canvas, this.dust]) { canvas.width = W; canvas.height = H; }
+    this.echo.canvas.width = Math.ceil(W * ECHO);
+    this.echo.canvas.height = Math.ceil(H * ECHO);
+    this.echo.setTransform(ECHO, 0, 0, ECHO, 0, 0);
+    this.kept = [];
+    if (!before) { this.repaint(); return; }
+    // What was there, to the new size at once; drawn afresh when the size has stopped changing.
+    const k = H / before.h, x = (W - before.w * k) / 2;
+    this.ctx.drawImage(before.board, x, 0, before.w * k, H);
+    this.echo.drawImage(before.echo, x, 0, before.w * k, H);
+    clearTimeout(this.settling);
+    this.settling = setTimeout(() => this.repaint(), 250);
   }
+
+  close() { clearTimeout(this.settling); }
 
   setSketch(on: boolean) {
+    if (on === this.sketch) return;
     this.sketch = on;
     this.patterns.clear();
+    this.kept = [];
     this.repaint();
   }
 
-  /** What was drawn last time, or the cat, drawn while you watch (unless `still`). */
+  /** The cat, drawn while you watch (unless `still`). */
   open(still: boolean) {
-    const kept = loadMarks();
-    if (kept) { this.marks = kept; this.repaint(); }
-    else if (still) { this.marks = starter(); this.repaint(); }
+    try { window.localStorage.removeItem(OLD_KEY); } catch { /* Storage can be blocked. */ }
+    if (still) { this.marks = starter(); this.repaint(); }
     else this.waiting = starter();
     this.onChange?.(this.marks.length + this.waiting.length);
   }
@@ -160,6 +181,7 @@ export class Chalkboard {
   begin(tool: Tool, x: number, y: number) {
     this.hurry();
     if (tool !== "eraser" && !this.left[tool]) return;
+    if (!this.redo) this.keep();
     this.live = { tool, pts: this.point(x, y) };
     this.marks.push(this.live);
     // Even a dot costs a little.
@@ -186,7 +208,7 @@ export class Chalkboard {
     const n = pts.length, step = Math.hypot(px - pts[n - 2], py - pts[n - 1]);
     if (step < (tool === "eraser" ? 8 : 2)) return;
     pts.push(px, py);
-    this.paint(this.live, n / 2);
+    if (!this.redo) this.paint(this.live, n / 2);
     // A stub crumbles more than it draws.
     const stub = tool !== "eraser" && this.left[tool] < 0.14;
     if (Math.random() < step / (stub ? 9 : 26)) this.puff(x, y, tool, tool === "eraser" ? 3 : 1);
@@ -195,7 +217,7 @@ export class Chalkboard {
 
   end() {
     if (!this.live) return;
-    this.finish(this.live);
+    if (!this.redo) this.finish(this.live);
     this.live = null;
     this.changed();
   }
@@ -210,23 +232,40 @@ export class Chalkboard {
   clear() {
     this.waiting = [];
     this.marks = [];
+    this.kept = [];
     this.repaint();
     this.changed();
   }
 
   private changed() {
-    // Well below the limit, or every next stroke would mean doing it again.
-    if (trimMarks(this.marks) !== this.marks) { this.marks = trimMarks(this.marks, MOST * 0.8); this.repaint(); }
-    saveMarks(this.marks);
+    // Well below the limit, or every next stroke would mean doing it again. What goes stays to be seen until the board is next drawn afresh.
+    if (!this.redo && trimMarks(this.marks) !== this.marks) {
+      const before = this.marks.length;
+      this.marks = trimMarks(this.marks, MOST * 0.8);
+      const gone = before - this.marks.length;
+      this.kept = this.kept.filter((it) => it.count >= gone).map((it) => ({ ...it, count: it.count - gone }));
+    }
     this.onChange?.(this.marks.length);
   }
 
   /** Put down at once whatever the cat still lacks. */
   private hurry() {
-    if (!this.waiting.length) return;
-    this.marks.push(...this.waiting);
+    this.waiting.forEach((mark, i) => {
+      this.marks.push(mark);
+      if (this.redo) return;
+      this.paint(mark, i ? 1 : Math.max(1, this.reach));
+      this.finish(mark);
+    });
     this.waiting = [];
-    this.repaint();
+    this.reach = 0;
+  }
+
+  /** Wiping is slow to repeat, so once something was wiped, undoing starts from a picture taken after it. */
+  private keep() {
+    const last = this.kept[this.kept.length - 1]?.count ?? 0;
+    if (!this.marks.slice(last).some((mark) => mark.tool === "eraser")) return;
+    this.kept.push({ count: this.marks.length, board: copyOf(this.canvas), echo: copyOf(this.echo.canvas) });
+    if (this.kept.length > KEPT) this.kept.shift();
   }
 
   private ink(chalk: Chalk) {
@@ -246,8 +285,8 @@ export class Chalkboard {
     return ink;
   }
 
-  private brush(chalk: Chalk) {
-    const { ctx, h, dpr } = this;
+  private brush(ctx: CanvasRenderingContext2D, chalk: Chalk) {
+    const { h, dpr } = this;
     ctx.globalCompositeOperation = "source-over";
     ctx.strokeStyle = this.ink(chalk);
     ctx.lineCap = ctx.lineJoin = "round";
@@ -266,32 +305,64 @@ export class Chalkboard {
       for (let k = Math.max(1, i); k < to; k++) this.felt.drag(...this.xy(mark, k));
       return;
     }
-    this.brush(mark.tool);
-    const { ctx } = this;
-    ctx.beginPath();
+    const line = new Path2D();
     for (let k = Math.max(1, i); k < to; k++) {
       const [ax, ay] = this.xy(mark, Math.max(0, k - 2)), [bx, by] = this.xy(mark, k - 1), [cx, cy] = this.xy(mark, k);
-      if (k === Math.max(1, i)) ctx.moveTo(k === 1 ? bx : (ax + bx) / 2, k === 1 ? by : (ay + by) / 2);
-      ctx.quadraticCurveTo(bx, by, (bx + cx) / 2, (by + cy) / 2);
+      if (k === Math.max(1, i)) line.moveTo(k === 1 ? bx : (ax + bx) / 2, k === 1 ? by : (ay + by) / 2);
+      line.quadraticCurveTo(bx, by, (bx + cx) / 2, (by + cy) / 2);
     }
-    ctx.stroke();
+    this.stroke(mark.tool, line);
   }
 
   private finish(mark: Mark) {
     const n = mark.pts.length / 2;
     if (mark.tool === "eraser") { if (n > 1) this.felt.lift(); return; }
-    this.brush(mark.tool);
+    const line = new Path2D();
     const [bx, by] = this.xy(mark, n - 1), [ax, ay] = this.xy(mark, Math.max(0, n - 2));
-    this.ctx.beginPath();
-    this.ctx.moveTo(n > 1 ? (ax + bx) / 2 : bx - 0.5, n > 1 ? (ay + by) / 2 : by);
-    this.ctx.lineTo(bx, by);
-    this.ctx.stroke();
+    line.moveTo(n > 1 ? (ax + bx) / 2 : bx - 0.5, n > 1 ? (ay + by) / 2 : by);
+    line.lineTo(bx, by);
+    this.stroke(mark.tool, line);
   }
 
+  private stroke(chalk: Chalk, line: Path2D) {
+    for (const ctx of [this.ctx, this.echo]) { this.brush(ctx, chalk); ctx.stroke(line); }
+  }
+
+  /** Draw all marks again, from the last picture kept that still holds. A long drawing takes several frames and is seen coming back. */
   private repaint() {
-    this.ctx.globalCompositeOperation = "source-over";
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    for (const mark of this.marks) { this.paint(mark, 1); if (mark !== this.live) this.finish(mark); }
+    clearTimeout(this.settling);
+    while (this.kept.length && this.kept[this.kept.length - 1].count > this.marks.length) this.kept.pop();
+    const from = this.kept[this.kept.length - 1];
+    for (const ctx of [this.ctx, this.echo]) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+    if (from) {
+      this.ctx.drawImage(from.board, 0, 0);
+      this.echo.drawImage(from.echo, 0, 0, from.echo.width / ECHO, from.echo.height / ECHO);
+    }
+    this.redo = { mark: from?.count ?? 0, point: 1 };
+    this.catchUp(FIRST);
+  }
+
+  /** Go on drawing it all again, for so many ms. */
+  private catchUp(ms: number) {
+    const until = performance.now() + ms;
+    while (this.redo) {
+      const { redo } = this, mark = this.marks[redo.mark];
+      if (!mark) { this.redo = null; break; }
+      const total = mark.pts.length / 2, to = Math.min(total, redo.point + (mark.tool === "eraser" ? 3 : 60));
+      this.paint(mark, redo.point, to);
+      redo.point = to;
+      if (to >= total) {
+        // Level with the hand: it goes on by itself from here.
+        if (mark === this.live) { this.redo = null; break; }
+        this.finish(mark);
+        redo.mark++;
+        redo.point = 1;
+      }
+      if (performance.now() > until) return;
+    }
   }
 
   puff(x: number, y: number, tool: Tool, count: number, burst = 1) {
@@ -302,7 +373,8 @@ export class Chalkboard {
   }
 
   tick(dt: number) {
-    const next = this.waiting[0];
+    if (this.redo) this.catchUp(SLICE);
+    const next = this.redo ? undefined : this.waiting[0];
     if (next) {
       // The cat is drawn at a hand's pace.
       const total = next.pts.length / 2, from = this.reach;

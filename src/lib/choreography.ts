@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SECTIONS } from "../content";
 import { view } from "../gl/Stage";
+import { playScrolled } from "./sfx";
 
 /** Scroll camera: opening, backlit Profile, bottom reading strip,
  * blurred close-up / eyes-open take, warm flare into Experience, Contact.
@@ -183,6 +184,7 @@ export const setupChoreography = ({ setActive, reduced }: { setActive: (index: n
           if (!reduced && !leaked && self.direction > 0 && self.progress > 0.35) {
             leaked = true;
             contactFlash.restart();
+            if (!underBoard()) playScrolled("curtain", { gain: 0.8 });
           }
         },
         onLeaveBack: () => {

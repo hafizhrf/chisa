@@ -230,6 +230,8 @@ interface Leaf {
   at: number;
   /** Turns when the book opens at this spread. */
   spread: number;
+  /** Turned over, or on its way there. */
+  over?: boolean;
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -253,6 +255,8 @@ export class Book {
   private boards: THREE.ShaderMaterial[] = [];
   private textures = new Map<HTMLCanvasElement, THREE.Texture>();
   private blank: THREE.Texture;
+  /** A leaf starts to turn, or the cover opens or falls shut. */
+  onTurn?: (what: "leaf" | "open" | "shut") => void;
   private cover = 0;
   private base: Leaf;
   /** The first sheet: bound with the rest, but it opens together with the cover. */
@@ -400,7 +404,7 @@ export class Book {
   /** Back on the shelf: shut, out of the shot. */
   reset() {
     this.cover = 0;
-    this.leaves.forEach((leaf) => { leaf.at = 0; });
+    this.leaves.forEach((leaf) => { leaf.at = 0; leaf.over = false; });
     this.eased.enter = this.eased.push = 0;
   }
 
@@ -421,6 +425,8 @@ export class Book {
     if (pose.spread >= 0) { if (e.enter > 0.72) this.cover = step(this.cover, 1, 1.25); }
     else if (!leaves.length || leaves[0].at < 0.3) this.cover = step(this.cover, 0, 1.0);
     let stir = Math.abs(this.cover - before);
+    if (before === 0 && this.cover > 0) this.onTurn?.("open");
+    else if (before > 0 && this.cover === 0) this.onTurn?.("shut");
     fly.at = clamp((this.cover - FLY_LAG) / (1 - FLY_LAG), 0, 1);
     leaves.forEach((leaf, i) => {
       const was = leaf.at;
@@ -434,6 +440,8 @@ export class Book {
         const lifted = pose.spread === leaf.spread - 1 && free ? pose.lift * 0.12 : 0;
         if (behind < 0.7) leaf.at = step(leaf.at, lifted, 1.25);
       }
+      const over = pose.spread >= leaf.spread;
+      if (leaf.at !== was && over !== !!leaf.over) { leaf.over = over; this.onTurn?.("leaf"); }
       stir = Math.max(stir, Math.abs(leaf.at - was));
     });
     this.sway += ((stir > 0.002 ? 1 : 0) - this.sway) * near(3);

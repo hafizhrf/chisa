@@ -12,7 +12,8 @@
     "panels": "node scripts/cut-panels.mjs",
     "doodle-assets": "node scripts/doodle-assets.mjs",
     "experience-assets": "node scripts/experience-assets.mjs",
-    "sketch-assets": "node scripts/sketch-assets.mjs"
+    "sketch-assets": "node scripts/sketch-assets.mjs",
+    "sfx-assets": "node scripts/sfx-assets.mjs"
   },
   "dependencies": {
     "gsap": "^3.15.0",

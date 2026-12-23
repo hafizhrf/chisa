@@ -6,6 +6,7 @@ import page from "../comicPage.json";
 import { ENTRY, buildScript, deriveStops, poseAt, segmentAt, takeIndex, type Segment, type Stop, type StopDef } from "../lib/comicCamera";
 import { bbox, boxStyle, type Layout } from "../lib/comicLayout";
 import { isReduced } from "../lib/motion";
+import { playScrolled } from "../lib/sfx";
 import { SectionTitle } from "./SectionTitle";
 import { WorkCard } from "./WorkCard";
 
@@ -98,6 +99,7 @@ export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
 
     let tau = t;
     let lastStop = -2;
+    let lastSeg: Segment | null = null;
     let titlePlayed = false;
     let takesNow: Record<string, number> = {};
     const tick = (time: number, delta: number) => {
@@ -108,6 +110,11 @@ export function ComicPage({ onOpen }: { onOpen: (work: Work) => void }) {
       if (reduced || Math.abs(t - tau) > 6) tau = t;
       else tau += (t - tau) * (1 - Math.exp(-Math.min(0.1, delta / 1000) * FOLLOW));
       const seg: Segment = segmentAt(segments, tau + 1e-7);
+      // The page is slid along under the camera.
+      if (seg !== lastSeg) {
+        if (lastSeg && seg.type === "move") playScrolled("slide", { gain: 0.6 });
+        lastSeg = seg;
+      }
       const pose = poseAt(stops, segments, tau, reduced ? 1 : undefined);
 
       // Entry: white (the profile has closed to white), then the page dissolves up.

@@ -5,10 +5,12 @@ import { flushSync } from "react-dom";
 import { DrawnImage } from "../components/DrawnImage";
 import { StrokeText } from "../components/StrokeText";
 import { content } from "../content";
+import { view } from "../gl/Stage";
 import { Chalkboard, inkOf, PIECES, type Chalk, type Tool } from "../lib/chalk";
 import { isReduced, onMotionChange } from "../lib/motion";
 import { turnPage } from "../lib/pageTurn";
 import { pointer } from "../lib/pointer";
+import { crossing, play as sound, playScrolled, rub } from "../lib/sfx";
 import { art, useTheme } from "../lib/theme";
 
 const CHALKS: Chalk[] = ["white", "pink", "blue", "yellow"];
@@ -26,8 +28,8 @@ const cursorOf = (tool: Tool, sketch: boolean, left: number) => {
 };
 
 /**
- * The classroom board, for whoever is passing: she steps aside and hides behind
- * the teacher's desk while you draw, and ducks if the chalk comes near her.
+ * The classroom board, for whoever is passing: she hides behind the teacher's
+ * desk while you draw, and ducks if the chalk comes near her.
  * Chalk wears down and runs out; she keeps the new sticks under the desk.
  * Scrolling on turns the whole board over like a page, with Contact's sky
  * already waiting under it.
@@ -42,6 +44,8 @@ export function Doodle() {
   const scare = useRef<(x: number, y: number) => void>(() => undefined);
   /** Until when she keeps her head down, or up to see what happened. */
   const mood = useRef({ hide: 0, perk: 0 });
+  /** Where the hand was last, and when: how fast it goes is how loud it is. */
+  const hand = useRef({ x: 0, y: 0, at: 0 });
   const fetching = useRef(new Map<Chalk, ReturnType<typeof setTimeout>>());
   const theme = useTheme();
   const sketch = theme === "sketch";
@@ -61,6 +65,7 @@ export function Doodle() {
       // Only when it shows: a piece is some forty pixels long.
       setLeft((was) => (Math.ceil(was[chalk] * 40) === Math.ceil(now * 40) ? was : { ...was, [chalk]: now }));
       if (now) return;
+      sound("snap");
       setTool(null);
       mood.current.perk = performance.now() + 1500;
     };
@@ -70,7 +75,7 @@ export function Doodle() {
     measure();
     const tick = (_: number, delta: number) => it.tick(Math.min(0.05, delta / 1000));
     gsap.ticker.add(tick);
-    return () => { gsap.ticker.remove(tick); observer.disconnect(); };
+    return () => { gsap.ticker.remove(tick); observer.disconnect(); it.close(); };
   }, []);
   useEffect(() => board.current!.setSketch(sketch), [sketch]);
   const opened = useRef(false);
@@ -80,33 +85,32 @@ export function Doodle() {
     board.current!.open(isReduced());
   }, [play]);
 
-  // The scroll shot: she stands before the board, then gets out of its way.
+  // The board stays put for a while, then turns over.
   useEffect(() => {
     const el = root.current!;
     const media = gsap.matchMedia();
     media.add("(min-height: 601px)", () => {
       if (reduced) { setPlay(true); return; }
       el.classList.add("doodle--animated");
-      const stage = el.querySelector<HTMLElement>(".doodle__stage")!, her = girl.current!, next = el.nextElementSibling!;
-      const start = () => {
-        const w = stage.clientWidth, h = stage.clientHeight, tall = her.offsetHeight;
-        const scale = Math.min(h * 0.96, w * 1.45) / tall;
-        return { scale, x: w / 2 - her.offsetLeft - (her.offsetWidth * scale) / 2, y: h - tall * scale + 4 - her.offsetTop };
-      };
-      gsap.timeline({
-        defaults: { ease: "none" },
-        scrollTrigger: {
-          trigger: el, start: "top top", endTrigger: next, end: "top top", scrub: true, invalidateOnRefresh: true,
-          onUpdate: (self) => { if (self.progress > 0.24) setPlay(true); },
-        },
-      })
-        .fromTo(her, { scale: () => start().scale, x: () => start().x, y: () => start().y }, { scale: 1, x: 0, y: 0, duration: 0.46, ease: "power2.inOut" }, 0.06)
-        .fromTo(el.querySelector(".doodle__desk"), { yPercent: 105 }, { yPercent: 0, duration: 0.3, ease: "power2.out" }, 0.14)
-        .to({}, { duration: 0.48 }, 0.52);
+      const stage = el.querySelector<HTMLElement>(".doodle__stage")!, next = el.nextElementSibling!;
+      ScrollTrigger.create({ trigger: el, start: "top 45%", onEnter: () => setPlay(true) });
+      ScrollTrigger.create({
+        trigger: el, start: "top top", endTrigger: next, end: "top top",
+        // From here until the board turns over it hides the room completely.
+        onToggle: (self) => { view.covered = self.isActive; },
+        onRefresh: (self) => { view.covered = self.isActive; },
+      });
       // Contact slides in unseen behind the board; once it is in place the board turns over.
       const paper = leaf.current!, cast = paper.querySelector("path")!, sheet = paper.querySelectorAll(".doodle__leaf-shadow, .doodle__leaf-back"), [curl, shade] = paper.querySelectorAll("linearGradient");
+      const heard = crossing([0.02, 0.9], (mark) => playScrolled(mark < 0.5 ? "slide" : "page", { gain: 0.8, rate: 0.85 }));
+      let was = 0;
       const turn = (p: number) => {
         const turning = p > 0 && p < 1;
+        const far = Math.abs(p - was);
+        was = p;
+        heard(p);
+        // A sheet this big rustles for as long as it moves. (A longer step is a jump, not a turn.)
+        if (turning && far < 0.3) rub("rustle", Math.min(1, 0.15 + far * 14), Math.min(0.9, 0.2 + far * 16));
         paper.style.display = turning ? "block" : "none";
         // It is the page's own turned-up corner that comes along: PageCorner lets go of it meanwhile.
         document.documentElement.classList.toggle("is-turning", turning);
@@ -126,7 +130,7 @@ export function Doodle() {
         trigger: next, start: "top top", endTrigger: el, end: "bottom bottom",
         onUpdate: (self) => turn(self.progress), onRefresh: (self) => turn(self.progress),
       });
-      return () => { el.classList.remove("doodle--animated"); turn(0); gsap.set(her, { clearProps: "transform" }); };
+      return () => { view.covered = false; el.classList.remove("doodle--animated"); turn(0); };
     });
     media.add("(max-height: 600px)", () => setPlay(true));
     ScrollTrigger.refresh();
@@ -154,8 +158,7 @@ export function Doodle() {
     return () => { gsap.ticker.remove(tick); scare.current = () => undefined; peek.style.transform = ""; };
   }, [reduced]);
 
-  const at = (event: { clientX: number; clientY: number }): [number, number] => {
-    const box = canvas.current!.getBoundingClientRect();
+  const at = (event: { clientX: number; clientY: number }, box = canvas.current!.getBoundingClientRect()): [number, number] => {
     return [event.clientX - box.left, event.clientY - box.top];
   };
   const onDown = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -169,13 +172,24 @@ export function Doodle() {
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     setPlay(true);
+    hand.current = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    if (tool === "eraser") sound("wipe", { gain: 0.35, rate: 1.3 });
+    else sound("tap", sketch ? { gain: 0.3, rate: 1.7 } : { gain: 0.8 });
     board.current!.begin(tool, ...at(event));
     scare.current(...at(event));
   };
   const onMove = (event: PointerEvent<HTMLCanvasElement>) => {
     if (!board.current!.drawing || !event.isPrimary) return;
     const steps = event.nativeEvent.getCoalescedEvents?.() ?? [];
-    for (const step of steps.length ? steps : [event]) board.current!.extend(...at(step));
+    // Measured once: a finger can report several points a frame.
+    const box = canvas.current!.getBoundingClientRect();
+    for (const step of steps.length ? steps : [event]) board.current!.extend(...at(step, box));
+    const { x, y, at: then } = hand.current;
+    const pace = Math.hypot(event.clientX - x, event.clientY - y) / Math.max(4, event.timeStamp - then);
+    hand.current = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    // Around one and a half px per ms is a brisk stroke.
+    const press = Math.min(1, pace / 1.5);
+    if (press > 0.02) rub(tool === "eraser" ? "felt" : board.current!.stuff, press, 0.25 + 0.75 * Math.sqrt(press));
     scare.current(...at(event));
   };
   const onUp = () => board.current!.end();
@@ -192,6 +206,8 @@ export function Doodle() {
       const dx = her.left + her.width / 2 - slot.left - slot.width / 2, dy = desk.top - slot.top - slot.height / 2, high = Math.min(170, window.innerHeight * 0.2);
       const flight = Math.min(760, 430 + Math.abs(dx) * 0.28), stick = button.querySelector("i")!;
       stick.animate({ translate: [`${dx}px 0`, "0 0"], rotate: ["-620deg", getComputedStyle(stick).rotate] }, { duration: flight, easing: "linear" });
+      sound("slide", { gain: 0.35, rate: 1.5 });
+      sound("tap", { gain: 0.7, rate: 1.25, delay: flight / 1000 });
       // Up and over on a parabola, then a small hop where it lands.
       button.animate([
         { transform: `translateY(${dy}px)`, easing: "cubic-bezier(0.2, 0.7, 0.5, 1)" }, { transform: `translateY(${dy - high}px)`, offset: 0.38, easing: "cubic-bezier(0.5, 0, 0.9, 0.5)" },
@@ -204,7 +220,10 @@ export function Doodle() {
   };
   const pick = (next: Tool, button: HTMLElement) => {
     if (next !== "eraser" && !left[next]) renew(next, button);
-    else setTool((now) => (now === next && touch() ? null : next));
+    else {
+      sound("tap", { gain: 0.45, rate: next === "eraser" ? 0.75 : 1.3 });
+      setTool((now) => (now === next && touch() ? null : next));
+    }
   };
   const save = async () => {
     const blob = await board.current!.picture(root.current!.querySelector<HTMLImageElement>("img.doodle__board"), sketch ? 0.3 : 1);
@@ -231,7 +250,7 @@ export function Doodle() {
           <div className="doodle__peek">
             <DrawnImage className="doodle__her" paper delay={0.3} src={art("/doodle/girl-1460.webp", theme)}
               srcSet={[800, 1460].map((w) => `${art(`/doodle/girl-${w}.webp`, theme)} ${w}w`).join(", ")}
-              sizes="(max-width: 700px) 130vw, 90vh" width="1460" height="1600" alt="" loading="lazy" />
+              sizes="(max-width: 760px) 42vh, 68vh" width="1460" height="1600" alt="" loading="lazy" />
           </div>
         </div>
         <canvas ref={dust} className="doodle__dust" aria-hidden="true" />
@@ -250,8 +269,8 @@ export function Doodle() {
             <button type="button" className="doodle__piece doodle__piece--eraser" aria-pressed={tool === "eraser"} aria-label="Eraser" onClick={(event) => pick("eraser", event.currentTarget)}><i /></button>
           </div>
           <div className="doodle__actions">
-            <button type="button" disabled={!count} onClick={() => board.current!.undo()}>Undo</button>
-            <button type="button" disabled={!count} onClick={() => board.current!.clear()}>Wipe clean</button>
+            <button type="button" disabled={!count} onClick={() => { sound("wipe", { gain: 0.6, rate: 1.4 }); board.current!.undo(); }}>Undo</button>
+            <button type="button" disabled={!count} onClick={() => { sound("wipe"); board.current!.clear(); }}>Wipe clean</button>
             <button type="button" onClick={save}>Save picture</button>
           </div>
         </div>

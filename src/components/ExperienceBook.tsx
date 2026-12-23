@@ -4,6 +4,7 @@ import { content } from "../content";
 import { Book, type BookPose } from "../gl/Book";
 import { drawBook } from "../lib/bookPages";
 import { pointer } from "../lib/pointer";
+import { play } from "../lib/sfx";
 import { useTheme } from "../lib/theme";
 
 export type BookState = Pick<BookPose, "spread" | "lift" | "enter" | "push">;
@@ -32,6 +33,11 @@ export function ExperienceBook({ state, onFail }: Props) {
       failed.current();
       return;
     }
+    book.current.onTurn = (what) => {
+      if (what === "leaf") play("page");
+      else if (what === "open") play("coverOpen");
+      else play("coverShut", { gain: 0.9 });
+    };
     const lost = () => failed.current();
     canvas.addEventListener("webglcontextlost", lost);
     host.current!.appendChild(canvas);

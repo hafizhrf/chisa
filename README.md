@@ -32,10 +32,11 @@ They are shown as a 3D book held in the corridor: scrolling opens it and turns o
 underlined in pencil). Reduced motion, viewports below 600px tall and browsers without WebGL show a normal
 readable list instead.
 
-The Doodle section sits between Skills and Contact: a chalkboard visitors can draw on. The drawing is kept in the
-visitor's own browser (localStorage) and is never sent anywhere. Chalk wears down as it draws and runs out (`STICK`
+The Doodle section sits between Skills and Contact: a chalkboard visitors can draw on. The drawing lasts for the
+visit and is not stored: bringing a full board back on arrival was too slow. Chalk wears down as it draws and runs out (`STICK`
 in `src/lib/chalk.ts` is how far a whole stick goes); clicking the crumbs gets a new one. The eraser drags
-the dust along in streaks and needs a few passes (`src/lib/felt.ts`). Scrolling on turns the board over like a page (`src/lib/pageTurn.ts`) onto
+the dust along in streaks and needs a few passes (`src/lib/felt.ts`). Drawing the board again (undo, a new size, the other
+theme) is spread over frames, because repeating a wipe is slow: keep it that way, or a full board freezes a phone. Scrolling on turns the board over like a page (`src/lib/pageTurn.ts`) onto
 Contact, which lies pinned under its last 100svh. `npm run doodle-assets` builds the board and the
 cut-out in `public/doodle/` from `public/bg/blackboard.jpg` and the green-screen original in `art/source/`.
 
@@ -53,7 +54,26 @@ come on screen: outlines first, each along its own contour, then the hatching. `
 path and size. **Run it again whenever art in `public/bg`, `sprites`, `works`, `experience` or `doodle`
 changes**, or the sketch theme keeps showing the old picture (`npm run sketch-assets -- character` redoes only
 the files with that in their path). It also writes `public/sketch/order/`, one grey map per picture saying when the
-pencil reaches each pixel. Project screenshots are not redrawn, only shown in grey.
+pencil reaches each pixel. Project screenshots are not redrawn, only shown in grey. The comic page
+shows only the first take of each work here (`panel` in `src/content.ts`): takes drawn over each other would show through.
+
+The opening is different in this theme: one small panel drawn in pencil that fades as the room is drawn
+(`src/lib/sketchOpening.ts`). Its picture, `public/sketch/intro/face.webp`, is a detail of the scene cut by the same script.
+
+### Sound
+
+Paper, chalk, pencil and cloth, from CC0 recordings in `art/source/sfx/` (see `CREDITS.md` there); nothing synthetic.
+`npm run sfx-assets` cuts them into `public/sfx/` and needs ffmpeg. `src/lib/sfx.ts` plays them: `play` for a single
+sound, `rub` for one that lasts as long as a hand (or the board) moves. `MASTER` in there is the overall volume.
+Browsers keep a page silent until a click, so the opening first asks for one and goes on by itself after seven seconds.
+
+The song (`art/source/bgm/lost.mp3`, cut to `public/bgm/` by the same script) streams through `src/lib/bgm.ts` and starts with
+the opening. It is on by default at 50% (`HALF` in `sfx.ts`). The volume at the top left covers the song and the other sounds,
+and is remembered, as is switching it off. `src/lib/volumeArt.ts` draws it: a ribbon and a blossom in colour, a scribble and a
+pencil in the sketch theme, both moving with the song's own spectrum.
+
+Only the opening, the book, the comic, the board, the turned corner and the way out to Contact make a sound: pictures and
+lettering appearing do not, on purpose.
 
 ## Where things are
 

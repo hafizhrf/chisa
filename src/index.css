@@ -71,11 +71,11 @@ a { color: inherit; }
 /* ── Doodle: the classroom board, free to draw on ─────────────────────── */
 .doodle { position: relative; background: var(--paper); }
 .doodle__stage {
-  --desk: clamp(76px, 11svh, 104px); --girl: clamp(320px, 62svh, 720px); --wood: #c99681; --wood-top: #e3b8a0; --line: #3b2c4b;
+  --desk: clamp(76px, 11svh, 104px); --girl: clamp(320px, 74svh, 860px); --wood: #c99681; --wood-top: #e3b8a0; --line: #3b2c4b;
   position: relative; height: 100svh; min-height: 460px; overflow: clip; isolation: isolate; background: #4f6d6e;
 }
 /* The last 100svh are the board turning over like a page. Contact starts early, under it, so it is in place by then. */
-.doodle--animated { z-index: 2; height: 340svh; background: none; pointer-events: none; }
+.doodle--animated { z-index: 2; height: 280svh; background: none; pointer-events: none; }
 .doodle--animated .doodle__stage { position: sticky; top: 0; height: 100dvh; pointer-events: auto; }
 .doodle--animated + .contact { margin-top: -200svh; scroll-margin-top: -115svh; }
 .doodle--animated + .contact .contact__hold { height: 130svh; }
@@ -87,6 +87,8 @@ a { color: inherit; }
 /* The rail the board hangs from. */
 .doodle__stage::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 14px; background: var(--wood); border-bottom: 1.5px solid var(--line); box-shadow: 0 7px 0 rgba(24, 32, 44, 0.3); pointer-events: none; }
 .doodle__canvas, .doodle__dust { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* As tall as the screen ever gets: a phone's address bar coming and going then doesn't resize the drawing. */
+.doodle--animated :is(.doodle__board, .doodle__canvas, .doodle__dust) { bottom: auto; height: 100lvh; }
 .doodle__canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: var(--cursor); }
 .doodle__canvas.is-armed { touch-action: none; }
 .doodle__dust { pointer-events: none; }
@@ -101,13 +103,14 @@ a { color: inherit; }
 .doodle__title.is-on p { opacity: 1; }
 .doodle__title .doodle__label { font-size: 1rem; }
 .doodle__touch { display: none; }
+/* Under the title, her sleeves about in line with it. */
 .doodle__girl {
-  position: absolute; left: 73%; top: calc(100% - var(--desk) - var(--girl) * 0.455); height: var(--girl); aspect-ratio: 1460 / 1600;
-  margin-left: calc(var(--girl) * -0.456); transform-origin: 0 0; pointer-events: none;
-  filter: drop-shadow(calc(var(--girl) * 0.035) calc(var(--girl) * 0.022) 0 rgba(24, 32, 44, 0.42));
+  position: absolute; left: calc(var(--gutter) + var(--girl) * 0.43); top: calc(100% - var(--desk) - var(--girl) * 0.455); height: var(--girl); aspect-ratio: 1460 / 1600;
+  margin-left: calc(var(--girl) * -0.456); pointer-events: none;
 }
 .doodle__peek { position: absolute; inset: 0; transform-origin: 50% 80%; }
-.doodle__her { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The shadow is on the picture, inside what moves: outside it would be worked out again on every frame. */
+.doodle__her { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(calc(var(--girl) * 0.035) calc(var(--girl) * 0.022) 0 rgba(24, 32, 44, 0.42)); }
 .doodle__desk {
   position: absolute; inset: auto 0 0; height: var(--desk); box-sizing: border-box; display: flex; align-items: center; gap: 10px clamp(18px, 3vw, 44px);
   padding: 16px 130px 0 var(--gutter); background: linear-gradient(var(--wood-top) 0 14px, var(--line) 14px 15.5px, var(--wood) 15.5px); border-top: 1.5px solid var(--line);
@@ -138,12 +141,11 @@ a { color: inherit; }
 @media (pointer: coarse) { .doodle__touch { display: block; opacity: 0.85; } }
 @media (max-width: 760px) {
   .doodle__stage { --desk: 122px; --girl: clamp(260px, 45svh, 420px); }
-  .doodle--animated { height: 315svh; }
+  .doodle--animated { height: 265svh; }
   .doodle__desk { flex-wrap: wrap; align-content: center; gap: 0 20px; padding: 14px 70px 0 var(--gutter); }
   .doodle__piece { width: 52px; }
   .doodle__piece--eraser { width: 74px; }
   .doodle__title { max-width: calc(100% - 2 * var(--gutter)); }
-  .doodle__girl { left: 66%; }
 }
 
 /* A word sketched in pencil (the sketch theme's Skills). */
@@ -224,6 +226,20 @@ a { color: inherit; }
 /* ── Intro ───────────────────────────────────────────────────────────── */
   .intro { position: fixed; inset: 0; z-index: 70; cursor: pointer; }
   .intro__focus { position: absolute; inset: 0; pointer-events: none; backdrop-filter: blur(0px); }
+.intro__ask {
+  position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: var(--paper); color: var(--indigo); animation: ask-in 0.4s ease-out both;
+}
+.intro__ask button { padding: 8px 4px; border: 0; background: none; color: inherit; font: 600 1.15rem "Klee One", sans-serif; cursor: pointer; }
+/* The line under it runs out as the wait does. */
+.intro__ask button:first-child { position: relative; }
+.intro__ask button:first-child::after { content: ""; position: absolute; inset: auto 0 2px; height: 1.5px; background: currentColor; transform-origin: 0 50%; animation: ask-wait var(--ask) linear both; }
+.intro__ask .intro__quiet { font-size: 0.95rem; opacity: 0.75; }
+.intro__ask .intro__quiet:hover { opacity: 1; }
+@keyframes ask-in { from { opacity: 0; } }
+@keyframes ask-wait { to { transform: scaleX(0); } }
+/* The sketch theme's opening is drawn on this. */
+.intro__sheet { position: absolute; inset: 0; width: 100%; height: 100%; }
 .intro__montage { position: absolute; inset: 0; background: var(--paper); display: grid; place-items: center; }
 .intro__panel {
   --panel-depth: clamp(8px, 1.3vw, 18px);
@@ -306,6 +322,23 @@ a { color: inherit; }
 }
 .hud__nav { display: flex; gap: clamp(14px, 2.4vw, 32px); }
 .hud a, .hud button { pointer-events: auto; }
+/* The volume: a canvas to look at (src/lib/volumeArt.ts), and over it, unseen, what is really pressed and pulled. It opens over
+   the empty side of the bar, so nothing has to move aside. */
+.volume { position: relative; width: 60px; height: 26px; margin-right: auto; }
+.volume canvas { position: absolute; left: -12px; top: calc(50% - 29px); pointer-events: none; }
+.volume button { position: absolute; left: -10px; top: calc(50% - 22px); width: 64px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.volume.is-open button { width: 40px; }
+/* Its ends lie half a thumb past the track's, as a range input stops there. */
+.volume input {
+  position: absolute; left: calc(var(--from) - 12px - 12px); top: calc(50% - 22px); width: calc(var(--long) + 24px); height: 44px; margin: 0;
+  opacity: 0; visibility: hidden; cursor: grab; touch-action: none; -webkit-appearance: none; appearance: none; background: none;
+}
+.volume input:active { cursor: grabbing; }
+.volume.is-open input { visibility: visible; pointer-events: auto; }
+.volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 44px; }
+.volume input::-moz-range-thumb { width: 24px; height: 44px; border: 0; }
+/* The input itself is see-through, its focus ring with it. */
+.volume:has(input:focus-visible)::after { content: ""; position: absolute; inset: auto auto -6px calc(var(--from) - 12px); width: var(--long); height: 2px; background: var(--ink); }
 .hud__nav a, .hud__motion {
   padding: 2px 0;
   border: 0;
@@ -805,11 +838,16 @@ html.reduce-motion .kt--type .kt-char { opacity: 1; }
 .contact-title__mask { display: inline-block; overflow: hidden; padding: 0.06em 0.02em 0.1em; margin: -0.06em -0.02em -0.1em; }
 .contact-title__char { display: inline-block; translate: 0 110%; transition: translate 0.7s cubic-bezier(0.2, 0.9, 0.2, 1); }
 .contact-title.is-in .contact-title__char { translate: 0 0; }
+/* The sketch theme's: brush letters, drawn. */
+.contact-title__drawn { --drawn: min(13svh, 5.9vw); position: absolute; width: 46%; }
+.contact-title__drawn.contact-title__line--2 { left: 51%; }
 @media (max-width: 700px) {
   .contact-title { font-size: 12.5vw; }
   .contact-title__line--1 { left: 5%; top: 18%; }
   .contact-title__line--2 { left: auto; right: 5%; top: 30%; }
   .contact-title__line--3 { left: 5%; top: 42%; }
+  .contact-title__drawn { --drawn: 11.5vw; width: 90%; }
+  .contact-title__drawn.contact-title__line--2 { left: 5%; right: auto; }
 }
 /* Bloom over the room as the white parts: a baked glow of its highlights, screened. */
 .contact__bloom { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; overflow: hidden; }
@@ -916,7 +954,6 @@ html.sketch .st-fringe { display: none; }
 html.sketch .hero h1 svg, html.sketch .section-title svg { filter: url(#pencil) drop-shadow(0 0 3px #fff); }
 html.sketch .ink-text { --ink-shadow: transparent !important; }
 html.sketch .skills__word { text-shadow: none; filter: url(#pencil); }
-html.sketch .contact-title { font-family: var(--font-body); color: #fff; -webkit-text-stroke: 0.05em var(--indigo); paint-order: stroke fill; text-shadow: 0.035em 0.045em 0 #fff, 0.06em 0.07em 0 rgba(42, 41, 48, 0.5); }
 
 /* Light has no colour here: flares are the white of an eraser. */
 html.sketch .experience__bloom, html.sketch .contact__bloom-glow, html.sketch .ofx-streak, html.sketch .contact__streak, html.sketch .contact__edge, html.sketch .ofx-ring,
@@ -941,19 +978,24 @@ html.sketch .btn--solid { color: var(--indigo); background: repeating-linear-gra
 html.sketch .board__color { opacity: 1; transition: none; }
 html.sketch .corner__flap { stroke: rgba(42, 41, 48, 0.6); stroke-width: 1.3; }
 html.sketch .comic-page__borders polygon { stroke: var(--indigo); }
-html.sketch .intro__panel::after { background-image: url('/sketch/bg/scene-still-1600.webp'); background-color: #fff; }
+/* The line that runs out is a pencil's, shortened from its end instead of squeezed. */
+html.sketch .intro__ask button:first-child::after { height: 6px; bottom: -2px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.4C30 1.6 52 4.6 84 2.8S132 1.8 159 3.6M3 4.6C44 3.4 90 5.2 150 4.2' fill='none' stroke='%232a2930' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100%; animation-name: ask-shorten; }
+@keyframes ask-shorten { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
 html.sketch .doodle__stage { --wood: #fff; --wood-top: #fff; --line: #2a2930; background: #fff; }
 html.sketch .doodle__board { opacity: 0.3; }
 html.sketch .doodle__title { -webkit-mask: none; mask: none; color: var(--indigo); }
 html.sketch .doodle__desk { background: linear-gradient(#fff 0 14px, #2a2930 14px 15.5px, transparent 15.5px), repeating-linear-gradient(-52deg, #fff 0 6px, #cfcfd4 6px 7.1px); }
 html.sketch .doodle__stage::before { background: repeating-linear-gradient(-52deg, #fff 0 5px, #a9a9b0 5px 6.2px); box-shadow: none; }
-html.sketch .doodle__girl { filter: none; }
+html.sketch .doodle__her { filter: none; }
 html.sketch .doodle__leaf-back { stroke: rgba(42, 41, 48, 0.75); stroke-width: 1.5; }
 html.sketch .doodle__piece:where(:not(.is-spent)) i { background: linear-gradient(#fff 34%, var(--chalk) 34% 66%, #fff 66%); box-shadow: none; }
 html.sketch .doodle__piece small { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 5px #fff; }
 html.sketch .doodle__piece--eraser i { background: linear-gradient(#fff 0 46%, var(--line) 46% 51%, #ececef 51%); }
 html.sketch .doodle__actions button { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 5px #fff; }
-html.sketch .doodle__title .st-ink, html.sketch .section-title .st-ink { stroke: url(#hatch-wide); }
+html.sketch .doodle__title .st-ink, html.sketch .section-title .st-ink, html.sketch .contact-title .st-ink { stroke: url(#hatch-wide); }
+/* Set over a busy drawing: a firmer outline, and the paper left white around it. */
+html.sketch .contact-title .st-shadow { stroke-width: calc(var(--w) * 1.2) !important; }
+html.sketch .contact-title svg { filter: url(#pencil) drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #fff); }
 html.sketch .marquee__track--reverse { color: rgba(42, 41, 48, 0.62); }
 html.sketch .modal__photo { background: #fff; box-shadow: 0 0 0 1.6px var(--indigo), 5px 7px 0 rgba(42, 41, 48, 0.16); }
 html.sketch .modal__photo img, html.sketch .modal video { filter: grayscale(1) contrast(1.08); }

@@ -1,17 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseMarks, PIECES, trimMarks, wear, type Mark } from "./chalk";
+import { PIECES, trimMarks, wear, type Mark } from "./chalk";
 import { rub } from "./felt";
 
 describe("doodle marks", () => {
-  it("reads back what was stored and drops anything malformed", () => {
-    const good: Mark = { tool: "pink", pts: [0, 1, 2, 3] };
-    expect(parseMarks(JSON.stringify([good, { tool: "gold", pts: [1, 2] }, { tool: "white", pts: [1] }, { tool: "white", pts: ["a", 1] }, null]))).toEqual([good]);
-    expect(parseMarks("{broken")).toBeNull();
-    expect(parseMarks(null)).toBeNull();
-    // A board wiped clean stays clean.
-    expect(parseMarks("[]")).toEqual([]);
-  });
-
   it("drops the oldest marks when the drawing gets too big, but never the newest", () => {
     const marks: Mark[] = [1, 2, 3].map((n) => ({ tool: "white", pts: Array(10).fill(n) }));
     expect(trimMarks(marks, 20)).toEqual(marks.slice(1));

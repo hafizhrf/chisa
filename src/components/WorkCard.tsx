@@ -37,12 +37,14 @@ const VERTICAL = new Set<Letter["kind"]>(["speech", "thought", "shout", "caption
  * On hover the framed image zooms in slightly.
  */
 export function WorkCard({ work, onOpen, style, take = 0, revealed = true, portrait = false }: Props) {
-  const shots = [work.panel, ...(work.variants ?? [])];
-  const sequence = work.sequence ?? shots;
+  const theme = useTheme();
+  // In pencil a panel is one drawing: another take drawn over it would show both faces at once.
+  const sketch = theme === "sketch";
+  const shots = sketch ? [work.panel] : [work.panel, ...(work.variants ?? [])];
+  const sequence = sketch ? shots : work.sequence ?? shots;
   const current = sequence[Math.min(take, sequence.length - 1)];
   const letters = (portrait ? work.letters?.port : work.letters?.land) ?? [];
   const tag = portrait ? "-p" : "";
-  const theme = useTheme();
 
   return (
     <article className={`comic__panel board ${revealed ? "is-in" : ""}`} data-panel={work.id} style={style}>
@@ -50,7 +52,7 @@ export function WorkCard({ work, onOpen, style, take = 0, revealed = true, portr
       <div className="board__frame">
         {/* Greyscale until the camera reaches the panel, in the take the panel opens on;
             then colour flows in over that same picture. In pencil, the outlines wait for their hatching instead. */}
-        {theme === "sketch" ? null : <DrawnImage
+        {sketch ? null : <DrawnImage
           className="board__gray"
           src={`${work.panel}${tag}-g-800.webp`}
           loading="lazy"

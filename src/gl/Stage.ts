@@ -25,6 +25,8 @@ THREE.ColorManagement.enabled = false;
 export const FRAME = { w: 2738, h: 1536 };
 
 export const view = {
+  /** The doodle board lies over all of it: nothing needs drawing, though everything keeps its place. */
+  covered: false,
   /** Camera push into the scene (1 = the whole frame covers the viewport). */
   zoom: 1,
   /** Point of the frame at the centre of the screen, frame px from the centre (y down). */
@@ -778,9 +780,18 @@ export class Stage {
   private last?: Frame;
 
   private idle = false;
+  private cleared = false;
 
   tick(dt: number) {
     this.last = this.model.frame(dt);
+    if (view.covered) {
+      // One empty frame first: the petals fly in front of the page and would stay hanging over the board.
+      if (!this.cleared) this.backend.draw({ ...this.last, items: this.last.items.map((i) => ({ ...i, opacity: 0 })) });
+      this.cleared = true;
+      this.idle = false;
+      return;
+    }
+    this.cleared = false;
     if (this.pageDrawn.size) {
       // Draw the frame without the layers the page shows in front of its text.
       const frame = this.last;

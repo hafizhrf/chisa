@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Work } from "../content";
 import { isReduced, onMotionChange } from "../lib/motion";
+import { play } from "../lib/sfx";
 
 interface Props {
   work: Work | null;
@@ -31,10 +32,16 @@ export function WorkModal({ work, onClose }: Props) {
     }
   }), []);
 
+  const choose = (i: number) => {
+    if (i !== selected) play("flick", { gain: 0.8 });
+    setSelected(i);
+  };
+
   const requestClose = () => {
     const dialog = ref.current!;
     if (!dialog.open || closing.current) return;
     closing.current = true;
+    play("slide", { gain: 0.8, rate: 0.9 });
     dialog.classList.remove("is-visible");
     animation.current?.kill();
     if (isReduced()) {
@@ -57,6 +64,7 @@ export function WorkModal({ work, onClose }: Props) {
       gsap.set(inner, { "--reveal": "50%" });
       gsap.set(line, { width: 0, autoAlpha: 1 });
       dialog.showModal();
+      play("slide", { delay: isReduced() ? 0 : 0.4 });
       dialog.querySelector<HTMLButtonElement>(".modal__close")?.focus({ preventScroll: true });
       // Give the transparent backdrop a rendered frame before fading it in.
       requestAnimationFrame(() => {
@@ -100,7 +108,7 @@ export function WorkModal({ work, onClose }: Props) {
                         style={{ "--photo-angle": `${[-5, 4, -2, 7, -7][i % 5]}deg`, "--photo-x": `${[0, 24, -12, 36, 10][i % 5]}px`, "--photo-y": `${i * 24}px`, "--photo-ratio": photo.width && photo.height ? photo.width / photo.height : 1.78, left: photo.width && photo.height && photo.width < photo.height ? "18%" : undefined, zIndex: hovered === i ? 15 : selected === i ? 10 : photos.length - i } as CSSProperties}
                         onPointerEnter={() => setHovered(i)} onPointerLeave={() => setHovered(null)}
                         onFocus={() => { setSelected(i); setHovered(i); }} onBlur={() => setHovered(null)}
-                        onClick={() => setSelected(i)} aria-pressed={selected === i}
+                        onClick={() => choose(i)} aria-pressed={selected === i}
                         aria-label={`Show ${work.title} image ${i + 1} of ${photos.length}`}>
                         <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} decoding="async" />
                         <span className="modal__photo-number" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
@@ -109,7 +117,7 @@ export function WorkModal({ work, onClose }: Props) {
                   </div>
                   <div className="modal__image-nav" aria-label="Choose project image">
                     <span className="modal__image-label" aria-hidden="true">Frames</span>
-                    {photos.map((photo, i) => <button key={photo.src} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)} aria-label={`Select image ${i + 1}`}>{String(i + 1).padStart(2, "0")}</button>)}
+                    {photos.map((photo, i) => <button key={photo.src} type="button" aria-pressed={selected === i} onClick={() => choose(i)} aria-label={`Select image ${i + 1}`}>{String(i + 1).padStart(2, "0")}</button>)}
                     <span className="modal__image-count" aria-live="polite">{String(selected + 1).padStart(2, "0")} / {String(photos.length).padStart(2, "0")}</span>
                   </div>
                 </>

@@ -169,7 +169,10 @@ export function Skills() {
  * the camera eases back while the title paints over the room, then a white
  * sheet with a liquid edge rises over the shot carrying the form.
  */
+const INVITATION = ["LET'S MAKE", "SOMETHING", "TOGETHER!"];
+
 export function Contact() {
+  const sketch = useTheme() === "sketch";
   const [play, setPlay] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -220,7 +223,12 @@ export function Contact() {
         <div className="contact__shade" aria-hidden="true" />
         {/* The invitation lands in three staggered lines around the character. */}
         <h2 className={`contact-title ${play ? "is-in" : ""}`} aria-label="Let's make something together!">
-          {["LET'S MAKE", "SOMETHING", "TOGETHER!"].map((line, l) => (
+          {sketch ? INVITATION.map((line, l) => (
+            // Block letters like the name's. A new key each time, so they are written again on the way back down.
+            <span key={`${line}-${play}`} className={`contact-title__drawn contact-title__line--${l + 1}`} aria-hidden="true">
+              <StrokeText text={line} size="var(--drawn)" ink="var(--indigo)" weight={13} play={play} delay={0.1 + l * 0.25} speed={280} pace={0.16} />
+            </span>
+          )) : INVITATION.map((line, l) => (
             <span key={line} className={`contact-title__line contact-title__line--${l + 1}`} aria-hidden="true">
               {[...line].map((ch, i) => (
                 <span key={i} className="contact-title__mask">

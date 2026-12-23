@@ -17,6 +17,7 @@ import { setupChoreography } from "./lib/choreography";
 import { flare, tickFlare } from "./lib/flare";
 import { isReduced, onMotionChange } from "./lib/motion";
 import { startPointer, tickPointer } from "./lib/pointer";
+import { startSound } from "./lib/sfx";
 import { About, Contact, Hero, Skills, Works } from "./sections/Sections";
 import { Doodle } from "./sections/Doodle";
 
@@ -46,6 +47,7 @@ export default function App() {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
     startPointer();
+    startSound();
     let instance: Stage;
     try {
       instance = new Stage(hostRef.current!);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SECTIONS } from "../content";
 import { isReduced, onMotionChange, setReduced } from "../lib/motion";
+import { Volume } from "./Volume";
 
 /**
  * Plain text navigation over the page. Keep the background transparent so
@@ -14,6 +15,7 @@ export function Hud({ active, hidden = false }: { active: number; hidden?: boole
   return (
     <div className={`hud ${hidden ? "is-hidden" : ""}`}>
       <header className="hud__top">
+        <Volume />
         <nav className="hud__nav" aria-label="Sections">
           {SECTIONS.map((s, i) => (
             <a key={s.id} href={`#${s.id}`} className={i === active ? "is-active" : ""} aria-current={i === active ? "true" : undefined}>

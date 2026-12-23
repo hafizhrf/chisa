@@ -10,12 +10,12 @@
 const LANES = 64;
 const CELL = 8;
 /** One stride, and where the felt picks up and lays down, as parts of its width. */
-const STRIDE = 0.14;
+const STRIDE = 0.2;
 const FRONT = 0.3;
 const BACK = 0.5;
 /** So many strides pass before what the front ran into comes out at the back. */
 const UNDER = Math.round((FRONT + BACK) / STRIDE);
-/** Looking at the board makes the browser copy all of it, so the felt looks this many strides ahead at once. */
+/** Looking at a canvas makes the browser copy all of it, so the felt looks this many strides ahead at once. */
 const AHEAD = 4;
 /** The streaks' pattern: so many texels to a felt's width, and in all. */
 const RAG = 128;
@@ -46,6 +46,12 @@ const sheet = (width: number, height: number) => {
   return canvas.getContext("2d")!;
 };
 /** A picture that is only see-through or not: what is laid through it keeps its colour. */
+const wipeOff = (ctx: CanvasRenderingContext2D) => {
+  ctx.resetTransform();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+};
 const mask = (width: number, height: number, take: (x: number, y: number) => number) => {
   const ctx = sheet(width, height), image = ctx.createImageData(width, height);
   for (let i = 0; i < width * height; i++) image.data[i * 4 + 3] = take(i % width, (i / width) | 0) * 255;
@@ -97,7 +103,11 @@ export class Felt {
   private ay = 0;
   private way = 1;
 
-  constructor(private board: CanvasRenderingContext2D) {
+  /**
+   * `echo` is the same board at `scale` of its size. The felt looks at that one, as looking means copying it.
+   * All of these canvases live on the graphics card: passing pictures between there and main memory is slower still.
+   */
+  constructor(private board: CanvasRenderingContext2D, private echo: CanvasRenderingContext2D, private scale: number) {
     this.load.imageSmoothingQuality = "high";
   }
 
@@ -122,8 +132,7 @@ export class Felt {
     this.strides = this.unseen = 0;
     this.slip = chance(Math.round((x / this.wide) * 20), Math.round((y / this.wide) * 20));
     this.travel = this.slip * this.wide * 4;
-    for (const { canvas } of [this.load, ...this.under]) canvas.width = canvas.width;
-    this.load.imageSmoothingQuality = "high";
+    [this.load, ...this.under].forEach(wipeOff);
   }
 
   /** The felt goes stride by stride, however the pointer jumps; a rest shorter than that waits for the next move. */
@@ -167,16 +176,19 @@ export class Felt {
     // The hand never presses evenly: here and there more is left.
     const turned = (Math.atan2(this.ay, this.ax) * 180) / Math.PI + (this.way < 0 ? 180 : 0);
     this.grip.setTransform(new DOMMatrix().translateSelf(x, y).rotateSelf(turned).translateSelf(0, (this.slip - 0.5) * wide));
-    board.globalCompositeOperation = "destination-out";
-    board.globalAlpha = rub(far, wide) * (0.62 + 0.38 * noise(x / wide / 1.4, y / wide / 1.4, 31, 1e6));
-    board.strokeStyle = this.grip;
-    board.lineCap = "round";
-    board.lineWidth = wide;
-    board.beginPath();
-    board.moveTo(fromX, fromY);
-    board.lineTo(x, y);
-    board.stroke();
-    board.globalAlpha = 1;
+    const taken = rub(far, wide) * (0.62 + 0.38 * noise(x / wide / 1.4, y / wide / 1.4, 31, 1e6));
+    for (const ctx of [board, this.echo]) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.globalAlpha = taken;
+      ctx.strokeStyle = this.grip;
+      ctx.lineCap = "round";
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.moveTo(fromX, fromY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     // What it holds thins out; a little at a time would get stuck on whole numbers.
     if (this.strides % 3 === 0) this.shed(0.2);
@@ -191,7 +203,8 @@ export class Felt {
     const { ax, ay, wide, x, y } = this, kx = CELL / this.stride, ky = LANES / wide;
     cell.globalCompositeOperation = "copy";
     cell.setTransform(kx * ax, -ky * ay, kx * ay, ky * ax, -kx * (ax * x + ay * y + u) + CELL / 2, -ky * (ax * y - ay * x - wide / 2));
-    cell.drawImage(this.board.canvas, 0, 0);
+    const { canvas } = this.echo;
+    cell.drawImage(canvas, 0, 0, canvas.width / this.scale, canvas.height / this.scale);
     // Only loose chalk comes along: the thinner the film, the better it sticks. Without this it would be pushed about forever.
     cell.globalCompositeOperation = "destination-in";
     cell.resetTransform();
@@ -229,18 +242,20 @@ export class Felt {
     smear.fillStyle = this.flake;
     smear.fillRect(0, 0, long, wide);
 
-    board.globalCompositeOperation = "source-over";
-    board.globalAlpha = much;
-    board.setTransform(ax, ay, -ay, ax, ox, oy);
-    board.drawImage(smear.canvas, 0, 0);
-    board.resetTransform();
-    board.globalAlpha = 1;
+    for (const [ctx, k] of [[board, 1], [this.echo, this.scale]] as const) {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = much;
+      ctx.setTransform(ax * k, ay * k, -ay * k, ax * k, ox * k, oy * k);
+      ctx.drawImage(smear.canvas, 0, 0);
+      ctx.setTransform(k, 0, 0, k, 0, 0);
+      ctx.globalAlpha = 1;
+    }
   }
 
   /** The hand turns back or lets go: the dust pushed along in front is left there. */
   private drop() {
     for (let i = 1; i < UNDER; i++) this.soak(this.cell(this.strides - i), 0.3);
-    for (const cell of this.under) cell.canvas.width = CELL;
+    this.under.forEach(wipeOff);
     this.unseen = 0;
     this.lay((this.way > 0 ? FRONT : -FRONT) * this.wide - this.stride, 0.65);
     this.shed(0.45);

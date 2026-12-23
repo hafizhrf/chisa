@@ -6,6 +6,7 @@ import { Stage } from "../gl/Stage";
 import { redraw } from "../lib/drawing";
 import { isReduced } from "../lib/motion";
 import { cornerFold } from "../lib/pageTurn";
+import { play } from "../lib/sfx";
 import { getTheme, otherTheme, preloadVisibleArt, setTheme, useTheme, visibleArtReady, type Theme } from "../lib/theme";
 
 /** Keep waiting for art short: past this the page changes with what has arrived. */
@@ -66,8 +67,10 @@ export function PageCorner({ hidden = false }: { hidden?: boolean }) {
     const under = el.querySelector(".corner__under")!, flaps = el.querySelectorAll(".corner__flap, .corner__shadow");
     const shade = el.querySelector("#corner-shade")!;
     let drawn = "";
+    // Its soft shadow is drawn anew with every breath, all day long: too much to ask of a phone.
+    const calm = window.matchMedia("(pointer: coarse)").matches;
     const tick = (time: number, delta: number) => {
-      const breath = isReduced() ? 0 : Math.sin(time * 1.1), now = state.current;
+      const breath = calm || isReduced() ? 0 : Math.sin(time * 1.1), now = state.current;
       if (document.documentElement.classList.contains("is-turning")) now.held = 0;
       // The page turned over: the next one's corner comes up. Turned back, it is simply the same corner again.
       else if (now.held < 1) now.held = document.querySelector<HTMLElement>(".doodle__stage")?.style.visibility ? Math.min(1, now.held + delta / 550) : 1;
@@ -113,6 +116,7 @@ export function PageCorner({ hidden = false }: { hidden?: boolean }) {
       return within(700, Promise.all([Stage.current?.setTheme(next).catch(() => undefined), visibleArtReady()]));
     };
     turn(window.innerWidth < 700 ? 96 : 148, 0.35, "power2.out");
+    play("page", { rate: 0.85 });
     try {
       await within(5000, Promise.all([
         Stage.current?.loadTheme(next).catch(() => undefined),
